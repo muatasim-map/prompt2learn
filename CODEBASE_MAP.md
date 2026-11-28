@@ -109,7 +109,8 @@ Layer order: `core < llm < {planning, authoring, rendering, media, quality} < jo
 | `GET /` | Serves `frontend/dist/index.html` with the build id inserted (503 with instructions if not built). |
 | `POST /api/generate` | Start a job; fields: `topic`, `llm_provider`, `target_duration`, `language`, `tts_*`, `bypass_*`, `explanation_mode`, `curriculum_profile`. |
 | `POST /api/generate/continue` | Approve the reviewed scenes (`job_id`, `video_data`). |
-| `POST /api/generate/retry` | Retry a failed job, reusing finished work. |
+| `POST /api/generate/cancel` | Cancel a queued, running or awaiting-review job (`job_id`). Returns `cancelled` (stopped at once) or `cancelling` (worker stops at its next checkpoint). |
+| `POST /api/generate/retry` | Retry a failed or cancelled job, reusing finished work. |
 | `POST /api/generate/retry-scene` | Retry or replace one scene. |
 | `GET /api/progress/<id>?since=<seq>` | Job state and new log messages. |
 | `GET /media/<path>` | Generated files. |

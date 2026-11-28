@@ -25,7 +25,7 @@ function useTheme() {
 export default function App() {
   const [theme, toggleTheme] = useTheme();
   const [form, setForm] = useState<FormValues>(DEFAULT_VALUES);
-  const { state, generate, approve, retryJob, retryScene, clearLogs } = useStudio();
+  const { state, generate, approve, cancel, retryJob, retryScene, clearLogs } = useStudio();
   const wps = wordsPerSecond(form.language, form.ttsProvider, form.rate);
   const busy = state.phase === "running" || state.phase === "review";
 
@@ -63,14 +63,25 @@ export default function App() {
           </section>
         ) : null}
 
+        {state.phase === "cancelled" ? (
+          <section id="job-cancelled" className="glass-card" role="status">
+            <h3>Job cancelled</h3>
+            <p className="field-help">Finished scenes and narration are kept. Retry continues from where it stopped.</p>
+            {state.canRetryJob ? (
+              <button id="retry-cancelled-btn" type="button" className="btn-secondary" onClick={retryJob}>Retry and reuse finished work</button>
+            ) : null}
+          </section>
+        ) : null}
+
         {state.phase !== "idle" || state.logs.length ? (
           <ProgressPanel progress={state.progress} logs={state.logs} reconnecting={state.reconnecting}
             startedAt={state.startedAt} done={state.phase === "completed"} failed={state.phase === "failed"}
-            onClearLogs={clearLogs} />
+            cancelled={state.phase === "cancelled"} cancelling={state.cancelling}
+            onCancel={state.phase === "running" ? cancel : undefined} onClearLogs={clearLogs} />
         ) : null}
 
         {state.phase === "review" && state.reviewScenes ? (
-          <ReviewEditor initial={state.reviewScenes} wps={wps} targetSeconds={parseInt(form.duration, 10)} onApprove={approve} />
+          <ReviewEditor initial={state.reviewScenes} wps={wps} targetSeconds={parseInt(form.duration, 10)} onApprove={approve} onCancel={cancel} />
         ) : null}
 
         {state.phase === "completed" || state.phase === "failed" ? (

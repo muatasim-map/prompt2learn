@@ -4,7 +4,7 @@
 // completed / failed / awaiting_review. A fetch failure keeps polling.
 import type { ProgressMessage, ProgressResponse } from "./types";
 
-export const TERMINAL_STATUSES = ["completed", "failed", "awaiting_review"] as const;
+export const TERMINAL_STATUSES = ["completed", "failed", "cancelled", "awaiting_review"] as const;
 
 export function nextDelay(failures: number): number {
   return Math.min(5000, 1000 + failures * 750);

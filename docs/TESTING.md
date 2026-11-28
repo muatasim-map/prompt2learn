@@ -20,6 +20,7 @@ npm run build                                                       # type-check
 | Prompts (content and the 28,000-character budget) | `test_core_prompt_quality`, `test_manim_prompt_performance_contracts`, `test_animation_prompt_quality`, `test_visual_craft` |
 | Compile, repair, retry | `test_compile_retry_policy`, `test_scene_retry`, `test_rendering_pipeline_regression` |
 | Narration | `test_edge_voice_fallback`, `test_tts_failure_reporting` |
+| Cancelling jobs | `test_cancel_job.py`, and `useStudio.test.tsx` ("cancelling a job") |
 | Studio | `frontend/src/studio.test.tsx`, `parity.test.tsx`, `state/useStudio.test.tsx` |
 
 Rules for tests: no real network or model calls; patch names on the module that calls them; a bug fix needs a test that fails without it.

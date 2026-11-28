@@ -49,6 +49,9 @@ A failed Gemini scene is better rebuilt by the stronger model than retried the s
 
 ## Reliability
 
+**A job can be cancelled; cancellation is cooperative and ends in a `cancelled` state that Retry can resume.**
+The worker checks a flag before each model call, scene, compile attempt and stage. `JobCancelled` is a `BaseException` so existing `except Exception` blocks (which turn errors into failed scenes) cannot swallow it. A mid-render Manim process finishes first (up to a couple of minutes), the UI shows "Cancelling…" meanwhile. A job with no live worker (waiting for review, or orphaned) is cancelled at once. Finished scenes and narration are kept, so Retry reuses them.
+
 **Edge TTS requests time out after 45 s and fall back to the standard voice.**
 Edge can accept a request and never answer. One stuck clip stalled a whole job for minutes.
 

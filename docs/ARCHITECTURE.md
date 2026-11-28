@@ -70,6 +70,7 @@ It changes colour and opacity values only, never motion or timing.
 | Compile loop | 3 attempts, one timeout repair, stops on a repeated error, 480 s wall clock, then a fallback card. |
 | Edge TTS | 45 s per attempt (`P2L_EDGE_TTS_TIMEOUT`), then the standard voice; a double failure is reported. |
 | Cost | Optional cap `P2L_MAX_JOB_COST_USD`; finished scenes are kept. No cap by default. |
+| Cancel | `POST /api/generate/cancel` sets a flag; checkpoints before each LLM call, scene, compile attempt and stage stop the worker (`JobCancelled`), and the job ends `cancelled` with finished work kept. |
 | Recovery | `POST /api/generate/retry` reuses the approved script, narration and finished scenes; a server restart marks running jobs failed so they can be retried. |
 
 ## Runtime layout

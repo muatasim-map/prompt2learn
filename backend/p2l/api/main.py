@@ -215,6 +215,24 @@ def continue_video():
         return _error_response(str(e), 500, 'internal_error')
 
 
+@app.route('/api/generate/cancel', methods=['POST'])
+def cancel_video():
+    """Cancel a queued, running or awaiting-review job."""
+    data = request.get_json(silent=True) or {}
+    job_id = data.get('job_id')
+    if not job_id:
+        return _error_response('job_id is required', 400, 'invalid_request')
+    from p2l.jobs.video_generator import cancel_job
+
+    outcome = cancel_job(job_id)
+    if outcome == 'not_found':
+        return _error_response('Job not found', 404, 'job_not_found', job_id=job_id)
+    if outcome == 'not_cancellable':
+        return _error_response('Only a queued, running or awaiting-review job can be cancelled',
+                               409, 'invalid_job_state', job_id=job_id)
+    return jsonify({'job_id': job_id, 'status': outcome}), 200
+
+
 @app.route('/api/generate/retry', methods=['POST'])
 def retry_video():
     """Retry a failed job, reusing every successful cached artifact."""

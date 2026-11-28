@@ -9,6 +9,9 @@ interface Props {
   startedAt: number | null;
   done: boolean;
   failed: boolean;
+  cancelled?: boolean;
+  cancelling?: boolean;
+  onCancel?: () => void;
   onClearLogs: () => void;
 }
 
@@ -22,7 +25,7 @@ function useElapsed(startedAt: number | null) {
   return startedAt ? Math.max(0, (now - startedAt) / 1000) : 0;
 }
 
-export function ProgressPanel({ progress, logs, reconnecting, startedAt, done, failed, onClearLogs }: Props) {
+export function ProgressPanel({ progress, logs, reconnecting, startedAt, done, failed, cancelled, cancelling, onCancel, onClearLogs }: Props) {
   const pct = done ? 100 : Math.round(progress?.progress ?? 0);
   const current = done ? STEP_ORDER.length : stepIndex(progress?.current_step);
   const elapsed = useElapsed(startedAt);
@@ -41,7 +44,8 @@ export function ProgressPanel({ progress, logs, reconnecting, startedAt, done, f
   const subtitle = reconnecting
     ? `Connection interrupted. Retrying (${Math.min(reconnecting, 5)}/5)…`
     : progress?.update_ready ? "Update ready · restarting after active generation finishes"
-    : failed ? "Generation stopped" : done ? "Lesson complete" : "Building your lesson";
+    : cancelling ? "Cancelling… stopping after the current step"
+    : cancelled ? "Cancelled. Finished work is kept." : failed ? "Generation stopped" : done ? "Lesson complete" : "Building your lesson";
 
   const copy = () => navigator.clipboard?.writeText(logs.map((l) => `[${l.time}] [${l.status}] [${l.stage}] ${l.text}`).join("\n"));
 
@@ -49,12 +53,18 @@ export function ProgressPanel({ progress, logs, reconnecting, startedAt, done, f
     <section id="progress-section" className="glass-card progress" aria-live="polite">
       <header className="progress-head">
         <div>
-          <h2 id="progress-title">{failed ? "Generation stopped" : done ? "Lesson ready" : "Generating lesson"}</h2>
+          <h2 id="progress-title">{cancelled ? "Job cancelled" : failed ? "Generation stopped" : done ? "Lesson ready" : "Generating lesson"}</h2>
           <p id="progress-subtitle" className={reconnecting ? "warn" : ""}>{subtitle}</p>
         </div>
         <div className="progress-meta">
           {startedAt ? <span id="progress-elapsed">{formatDuration(elapsed)}</span> : null}
-          <span id="progress-eta">{done || failed ? "" : eta}</span>
+          <span id="progress-eta">{done || failed || cancelled ? "" : eta}</span>
+          {onCancel && !done && !failed && !cancelled ? (
+            <button id="cancel-job-btn" type="button" className="btn-secondary btn-danger" disabled={cancelling}
+              onClick={() => { if (window.confirm("Cancel this job? Finished scenes are kept and you can retry later.")) onCancel(); }}>
+              {cancelling ? "Cancelling…" : "Cancel job"}
+            </button>
+          ) : null}
         </div>
       </header>
 

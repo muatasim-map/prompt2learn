@@ -17,7 +17,8 @@ function fakeApi(sequence: ProgressResponse[]): Api {
     generate: vi.fn().mockResolvedValue({ job_id: "job_1", status: "queued" }),
     progress: vi.fn(async () => sequence[Math.min(i++, sequence.length - 1)]),
     continueJob: vi.fn().mockResolvedValue({ job_id: "job_1", status: "running" }),
-    retryJob: vi.fn(), retryScene: vi.fn(),
+    retryJob: vi.fn().mockResolvedValue({ job_id: "job_1", status: "queued" }), retryScene: vi.fn(),
+    cancelJob: vi.fn().mockResolvedValue({ job_id: "job_1", status: "cancelling" }),
   } as unknown as Api;
 }
 
@@ -73,5 +74,49 @@ describe("useStudio live transitions", () => {
     await act(async () => { await result.current.approve([{ chapter: "c", objective: "o", text: "t", animation: "a", explanation: "e", duration: 2 }]); });
     await waitFor(() => expect(result.current.state.phase).toBe("completed"), { timeout: 6000 });
     expect(result.current.state.videoUrl).toBe("/media/x.mp4");
+  });
+});
+
+
+describe("cancelling a job", () => {
+  const cancelled: ProgressResponse = {
+    status: "cancelled", progress: 40, message_seq: 5, messages: [{ seq: 5, text: "Job cancelled." }],
+    video_data: [{ text: "a" }],
+  };
+
+  it("asks the backend, then follows the job to the cancelled state and offers a retry", async () => {
+    const api = fakeApi([running, running, cancelled]);
+    const { result } = renderHook(() => useStudio(api));
+    await act(async () => { await result.current.generate(payload); });
+    await act(async () => { await result.current.cancel(); });
+    expect(api.cancelJob).toHaveBeenCalledWith("job_1");
+    expect(result.current.state.cancelling).toBe(true);
+    await waitFor(() => expect(result.current.state.phase).toBe("cancelled"), { timeout: 6000 });
+    expect(result.current.state.cancelling).toBe(false);
+    expect(result.current.state.canRetryJob).toBe(true);
+    await act(async () => { await result.current.retryJob(); });
+    expect(api.retryJob).toHaveBeenCalledWith("job_1");
+  });
+
+  it("cancels at once while waiting for review", async () => {
+    const api = fakeApi([review]);
+    (api.cancelJob as any).mockResolvedValue({ job_id: "job_1", status: "cancelled" });
+    const { result } = renderHook(() => useStudio(api));
+    await act(async () => { await result.current.generate(payload); });
+    await waitFor(() => expect(result.current.state.phase).toBe("review"));
+    await act(async () => { await result.current.cancel(); });
+    expect(result.current.state.phase).toBe("cancelled");
+    expect(result.current.state.canRetryJob).toBe(true);
+  });
+
+  it("keeps running and reports the error if the cancel request fails", async () => {
+    const api = fakeApi([running]);
+    (api.cancelJob as any).mockRejectedValue(new Error("Job not found"));
+    const { result } = renderHook(() => useStudio(api));
+    await act(async () => { await result.current.generate(payload); });
+    await act(async () => { await result.current.cancel(); });
+    expect(result.current.state.phase).toBe("running");
+    expect(result.current.state.cancelling).toBe(false);
+    expect(result.current.state.logs.some((l) => l.status === "ERR" && /not found/i.test(l.text))).toBe(true);
   });
 });

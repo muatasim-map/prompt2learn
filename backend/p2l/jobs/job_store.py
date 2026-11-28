@@ -37,6 +37,25 @@ _STAGE_LABELS = {
 }
 
 
+class JobCancelled(BaseException):
+    """Raised at a checkpoint when the user cancelled the job.
+
+    Derives from BaseException on purpose: the pipeline has many
+    ``except Exception`` blocks that turn an error into a failed scene, and a
+    cancellation must pass through all of them to the worker's top level.
+    """
+
+
+def is_cancel_requested(job_id: str) -> bool:
+    return bool((jobs.get(job_id) or {}).get("_cancel"))
+
+
+def raise_if_cancelled(job_id: str) -> None:
+    """Checkpoint: stop the worker if the user cancelled this job."""
+    if is_cancel_requested(job_id):
+        raise JobCancelled(job_id)
+
+
 def _canonical_stage(
     status: Optional[str],
     current_step: Optional[str],
@@ -54,6 +73,8 @@ def _canonical_stage(
         return "completed"
     if status == "failed":
         return "failed"
+    if status == "cancelled":
+        return "cancelled"
     if status == "running" and current_step == "code":
         return "compiling"
     if status == "running" and current_step == "video":
@@ -67,7 +88,7 @@ _safe_job_id_pattern = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 def estimate_remaining_seconds(job: dict, now: Optional[float] = None) -> Optional[int]:
     """Return a conservative ETA from observed progress, or ``None``."""
     if not isinstance(job, dict) or job.get("stage") in {
-        "awaiting_approval", "completed", "failed"
+        "awaiting_approval", "completed", "failed", "cancelled"
     }:
         return None
     try:
@@ -237,7 +258,7 @@ def update_job_status(
     if meta:
         job.setdefault("metadata", {}).update(meta)
 
-    if status in {"completed", "failed"} and job.get("_stage_started_at"):
+    if status in {"completed", "failed", "cancelled"} and job.get("_stage_started_at"):
         active_step = job.get("current_step")
         if active_step:
             elapsed = max(0.0, now - float(job["_stage_started_at"]))

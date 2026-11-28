@@ -6,7 +6,7 @@ import { startPoller, type Poller } from "../api/poller";
 import type { GenerateRequest, JobMetadata, ProgressResponse, Scene } from "../api/types";
 import { parseLogLine, type LogEntry } from "../features/progress/log";
 
-export type Phase = "idle" | "running" | "review" | "completed" | "failed";
+export type Phase = "idle" | "running" | "review" | "completed" | "failed" | "cancelled";
 
 export interface StudioError {
   title: string;
@@ -25,6 +25,7 @@ export interface StudioState {
   metadata: JobMetadata | null;
   error: StudioError | null;
   canRetryJob: boolean;
+  cancelling: boolean; // cancel requested, worker still stopping
   startedAt: number | null;
 }
 
@@ -69,7 +70,7 @@ export function describeError(message?: string, category?: string): StudioError 
 
 const initial: StudioState = {
   phase: "idle", jobId: null, progress: null, logs: [], reconnecting: 0, reviewScenes: null,
-  videoUrl: null, metadata: null, error: null, canRetryJob: false, startedAt: null,
+  videoUrl: null, metadata: null, error: null, canRetryJob: false, cancelling: false, startedAt: null,
 };
 
 export function useStudio(api: Api = defaultApi) {
@@ -102,6 +103,12 @@ export function useStudio(api: Api = defaultApi) {
         setState((s) => ({
           ...s, phase: "failed", metadata: data.metadata || null, startedAt: null,
           error: describeError(data.error, data.error_category), canRetryJob: Boolean(data.video_data),
+        }));
+      } else if (data.status === "cancelled") {
+        log("[WARN] [SYSTEM] Job cancelled. Finished scenes are kept; Retry continues from where it stopped.", "warning");
+        setState((s) => ({
+          ...s, phase: "cancelled", metadata: data.metadata || null, startedAt: null,
+          cancelling: false, error: null, canRetryJob: Boolean(data.video_data),
         }));
       } else if (data.status === "awaiting_review") {
         log("[OK] [LLM] Script generation finished. Entering Scene Storyboard Studio...", "success");
@@ -173,6 +180,26 @@ export function useStudio(api: Api = defaultApi) {
     [api, begin, log],
   );
 
+  const cancel = useCallback(async () => {
+    const jobId = jobRef.current;
+    if (!jobId) return;
+    setState((s) => ({ ...s, cancelling: true }));
+    try {
+      const result = await api.cancelJob(jobId);
+      if (result.status === "cancelled") {
+        // Nothing was running (for example it was waiting for review): done now.
+        poller.current?.stop();
+        log("[WARN] [SYSTEM] Job cancelled. Retry continues from where it stopped.", "warning");
+        setState((s) => ({ ...s, phase: "cancelled", cancelling: false, startedAt: null, canRetryJob: Boolean(s.reviewScenes?.length) || s.canRetryJob }));
+      } else {
+        log("[WARN] [SYSTEM] Cancelling… stopping after the current step.", "warning");
+      }
+    } catch (e) {
+      log(`[ERR] [SYSTEM] ${(e as Error).message}`, "error");
+      setState((s) => ({ ...s, cancelling: false }));
+    }
+  }, [api, log]);
+
   const retryJob = useCallback(async () => {
     const jobId = jobRef.current;
     if (!jobId) return;
@@ -208,5 +235,5 @@ export function useStudio(api: Api = defaultApi) {
     return () => poller.current?.stop();
   }, [begin]);
 
-  return { state, generate, approve, retryJob, retryScene, clearLogs };
+  return { state, generate, approve, cancel, retryJob, retryScene, clearLogs };
 }

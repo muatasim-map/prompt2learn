@@ -7,6 +7,7 @@ interface Props {
   wps: number; // words per second for the chosen language/voice/rate
   targetSeconds: number;
   onApprove: (scenes: Scene[]) => Promise<void> | void;
+  onCancel?: () => void;
 }
 
 const TEXT_FIELDS: { key: keyof Scene; label: string; area?: boolean; short?: boolean }[] = [
@@ -17,7 +18,7 @@ const TEXT_FIELDS: { key: keyof Scene; label: string; area?: boolean; short?: bo
   { key: "explanation", label: "Detailed Explanation", area: true, short: true },
 ];
 
-export function ReviewEditor({ initial, wps, targetSeconds, onApprove }: Props) {
+export function ReviewEditor({ initial, wps, targetSeconds, onApprove, onCancel }: Props) {
   const [scenes, setScenes] = useState<Scene[]>(() => ops.normalizeScenes(initial, wps));
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
@@ -129,6 +130,12 @@ export function ReviewEditor({ initial, wps, targetSeconds, onApprove }: Props) 
         <button id="add-scene-btn" type="button" className="btn-secondary" onClick={() => setScenes((all) => ops.addScene(all, wps))}>
           + Add scene
         </button>
+        {onCancel ? (
+          <button id="cancel-review-btn" type="button" className="btn-secondary btn-danger" disabled={submitting}
+            onClick={() => { if (window.confirm("Cancel this job? You can retry it later from the Studio.")) onCancel(); }}>
+            Cancel job
+          </button>
+        ) : null}
         <button id="approve-btn" type="button" className="btn-primary" disabled={submitting || scenes.length === 0} onClick={approve}>
           {submitting ? "Submitting…" : "Approve & Compile Video"}
         </button>

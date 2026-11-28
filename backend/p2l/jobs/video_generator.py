@@ -79,7 +79,9 @@ from p2l.quality.job_analytics import (
     write_job_summary as _write_job_summary,
 )
 from p2l.jobs.job_store import (
+    JobCancelled,
     jobs,
+    raise_if_cancelled as _raise_if_cancelled,
     persist_job_manifest as _persist_job_manifest,
     public_job_snapshot as _public_job_snapshot,
     record_cache_result as _record_cache_result,
@@ -304,7 +306,11 @@ def _make_llm_status(job_id: str, scene: Optional[int] = None):
             message=(f"[model] {note}" if (note and surface) else None),
         )
 
-    sink.budget_exceeded = lambda: _job_budget_message(job_id)
+    def _budget_or_cancel():
+        _raise_if_cancelled(job_id)
+        return _job_budget_message(job_id)
+
+    sink.budget_exceeded = _budget_or_cancel
     return sink
 
 
@@ -1031,6 +1037,7 @@ def _generate_and_compile(
     previous_error_signature = ""
 
     for iteration in range(3):
+        _raise_if_cancelled(job_id)
         if time.time() > scene_deadline:
             update_job_status(
                 job_id, message=(f"[WARN] [REPL] Scene {index}/{total}: wall-clock budget "
@@ -1400,6 +1407,7 @@ def _render_scene(
     update_job_status(job_id, meta={"cache": "miss", "scene": index, "total_scenes": total},
                       message=f"→ Scene {index}/{total} (generating storyboard-directed code)")
 
+    _raise_if_cancelled(job_id)
     video_path, code, cls, failure_info = _generate_and_compile(
         ws, service, provider, client, index, total, job_id, scene, audio_duration,
         previous_context, storyboard_entry, global_style, ledger_summary,
@@ -1951,6 +1959,7 @@ def generate_rendering_workflow(job_id):
                 message=routing_summary,
             )
 
+        _raise_if_cancelled(job_id)
         # --- Pass 2: build the scenes (optionally concurrently) ------------- #
         completed = {"n": 0}
         workers = min(getattr(vcfg, "render_workers", 1) or 1, max(1, total))
@@ -1978,6 +1987,7 @@ def generate_rendering_workflow(job_id):
 
         def _run_plan(plan: dict) -> tuple:
             """Build one scene. Pure w.r.t. shared state except status logging."""
+            _raise_if_cancelled(job_id)
             idx = plan["index"]
             route = plan.get("hybrid_route")
             scene_service = hybrid_services[route.tier] if route else service
@@ -2113,6 +2123,7 @@ def generate_rendering_workflow(job_id):
                               message=summary)
             return
 
+        _raise_if_cancelled(job_id)
         # --- Visual QA aggregation + contact sheet -------------------------- #
         delivery_quality = _finalize_visual_qa(
             ws, job_id, qa_reports, scene_thumbs, vcfg, sb
@@ -2265,9 +2276,9 @@ def start_video_generation(
     }
     _persist_job_manifest(job_id)
     threading.Thread(
-        target=generate_script_workflow,
+        target=_run_job_worker,
         name="p2l-generation",
-        args=(job_id, topic, enable_tts, llm_provider, tts_provider, tts_voice,
+        args=(generate_script_workflow, job_id, job_id, topic, enable_tts, llm_provider, tts_provider, tts_voice,
               tts_rate, bypass_cache, bypass_scene_cache, jobs[job_id]["target_duration"],
               explanation_mode, curriculum_profile, language),
         daemon=True,
@@ -2276,9 +2287,61 @@ def start_video_generation(
 
 
 def _start_render_thread(job_id: str) -> None:
+    (jobs.get(job_id) or {}).pop("_cancel", None)  # a retry starts uncancelled
     threading.Thread(
-        target=generate_rendering_workflow, args=(job_id,), name="p2l-generation", daemon=True,
+        target=_run_job_worker, args=(generate_rendering_workflow, job_id, job_id),
+        name="p2l-generation", daemon=True,
     ).start()
+
+
+_active_jobs: set = set()
+_active_jobs_lock = threading.Lock()
+
+
+def _run_job_worker(target, job_id: str, *args) -> None:
+    """Run a pipeline worker, track it, and end a cancelled job cleanly."""
+    with _active_jobs_lock:
+        _active_jobs.add(job_id)
+    try:
+        target(*args)
+    except JobCancelled:
+        _mark_cancelled(job_id)
+    finally:
+        with _active_jobs_lock:
+            _active_jobs.discard(job_id)
+
+
+def _mark_cancelled(job_id: str) -> None:
+    update_job_status(
+        job_id, status="cancelled",
+        message="[WARN] [SYSTEM] Job cancelled. Finished scenes and narration are kept; "
+                "use Retry to continue from where it stopped.",
+        meta={"cancelled": True, "recovery_available": bool((jobs.get(job_id) or {}).get("video_data"))},
+    )
+    _persist_job_manifest(job_id)
+
+
+def cancel_job(job_id: str) -> str:
+    """Cancel a job. Returns ``cancelled``, ``cancelling``, ``not_found`` or ``not_cancellable``.
+
+    A running worker stops at its next checkpoint (before the next model call,
+    scene or compile attempt), so a scene that is mid-render finishes first.
+    A job with no live worker (waiting for review, or orphaned) is cancelled at once.
+    """
+    job = jobs.get(job_id) or _restore_job_from_manifest(job_id)
+    if not job:
+        return "not_found"
+    if job.get("status") not in {"queued", "running", "awaiting_review"}:
+        return "not_cancellable"
+    job["_cancel"] = True
+    with _active_jobs_lock:
+        alive = job_id in _active_jobs
+    if not alive:
+        _mark_cancelled(job_id)
+        return "cancelled"
+    update_job_status(job_id, message="[WARN] [SYSTEM] Cancelling… stopping after the current step.")
+    _persist_job_manifest(job_id)
+    return "cancelling"
 
 
 def generation_is_active() -> bool:
@@ -2308,7 +2371,7 @@ def continue_video_generation(job_id, video_data):
 def retry_failed_generation(job_id: str) -> bool:
     """Retry a failed render while forcing reuse of every successful cache entry."""
     job = jobs.get(job_id) or _restore_job_from_manifest(job_id)
-    if not job or job.get("status") != "failed" or not job.get("video_data"):
+    if not job or job.get("status") not in {"failed", "cancelled"} or not job.get("video_data"):
         return False
 
     previous_error_category = job.get("error_category")

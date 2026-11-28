@@ -27,6 +27,8 @@ export const api = {
   generate: (payload: GenerateRequest) => post<GenerateResponse>("/api/generate", payload),
   continueJob: (jobId: string, scenes: Scene[]) =>
     post<GenerateResponse>("/api/generate/continue", { job_id: jobId, video_data: scenes }),
+  cancelJob: (jobId: string) =>
+    post<{ job_id: string; status: "cancelled" | "cancelling" }>("/api/generate/cancel", { job_id: jobId }),
   retryJob: (jobId: string) => post<GenerateResponse>("/api/generate/retry", { job_id: jobId }),
   retryScene: (jobId: string, sceneIndex: number, visualDirection: string | null) =>
     post<GenerateResponse>("/api/generate/retry-scene", {

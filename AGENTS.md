@@ -69,6 +69,7 @@ More in [docs/TESTING.md](docs/TESTING.md).
 
 ## Gotchas
 
+- **Cancellation:** `JobCancelled` derives from `BaseException` on purpose, so the many `except Exception` blocks cannot turn a cancel into a scene failure. Checkpoints (`raise_if_cancelled`) sit before each LLM call, scene, compile attempt and stage boundary. A new long-running step needs a checkpoint too.
 - Windows paths and PowerShell are the primary environment. Use forward-slash-safe code.
 - Edge TTS can hang or return no audio; requests time out after 45 s (`P2L_EDGE_TTS_TIMEOUT`) and fall back to a standard voice.
 - Tests patch names on the module that calls them (for example `video_generator.update_job_status`). Moved functions are re-exported from their old module so those patches keep working.
