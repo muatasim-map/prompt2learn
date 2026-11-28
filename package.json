@@ -1,0 +1,13 @@
+{
+  "name": "prompt2learn-ai",
+  "private": true,
+  "description": "Command shortcuts for the P2L.ai backend (Flask) and frontend (Vite/React)",
+  "scripts": {
+    "dev": "python backend/run.py",
+    "start": "python backend/run.py",
+    "test": "python -m pytest backend",
+    "test:frontend": "npm --prefix frontend test",
+    "build": "npm --prefix frontend run build",
+    "dev:frontend": "npm --prefix frontend run dev"
+  }
+}

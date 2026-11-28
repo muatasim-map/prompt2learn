@@ -1,0 +1,104 @@
+{
+  "case_id": "math_cramers_rule",
+  "result": "fail_visual_quality_gate",
+  "candidate": {
+    "job_id": "22c75b4d-7381-4444-a297-c1e68f198bff",
+    "app_build": "8b3eae3dd372",
+    "model": "gemini-3.5-flash-lite",
+    "cache_policy": "script and scene caches bypassed",
+    "target_duration": 60,
+    "output_duration": 73.42,
+    "scene_count": 7,
+    "wall_clock_seconds": 130.4,
+    "total_compile_seconds": 81.9,
+    "total_cost_usd": 0.011004,
+    "llm_call_count": 11,
+    "failed_render_attempts": 1,
+    "repaired_scene_count": 1,
+    "fallback_scene_count": 0,
+    "flagged_scene_count": 7,
+    "flag_counts": {
+      "long_static_run": 1,
+      "static_end_padding": 3,
+      "near_identical_to_previous_scene": 4,
+      "too_many_text_mobjects": 6,
+      "content_near_edge_possible_clipping": 1
+    },
+    "technical_score": {
+      "overall": 89.3,
+      "duration_accuracy": 77.6,
+      "render_reliability": 94.3,
+      "visual_health": 85.3,
+      "generation_efficiency": 100.0
+    }
+  },
+  "baseline": {
+    "job_id": "2e7e7e10-d65e-45d9-b61b-d57c394aac3d",
+    "model": "gemini-3.5-flash-lite",
+    "target_duration": 120,
+    "target_duration_note": "Inferred from the original review context; the historical manifest did not retain it.",
+    "output_duration": 132.73,
+    "scene_count": 14,
+    "wall_clock_seconds": 433.6,
+    "total_compile_seconds": 384.9,
+    "total_cost_usd": 0.029433,
+    "llm_call_count": 28,
+    "failed_render_attempts": 8,
+    "repaired_scene_count": 6,
+    "fallback_scene_count": 1,
+    "flagged_scene_count": 14,
+    "technical_score": {
+      "overall": 75.2,
+      "duration_accuracy": 89.4,
+      "render_reliability": 72.1,
+      "visual_health": 54.9,
+      "generation_efficiency": 84.2
+    }
+  },
+  "technical_comparison": {
+    "overall_change": 14.1,
+    "render_reliability_change": 22.2,
+    "visual_health_change": 30.4,
+    "generation_efficiency_change": 15.8,
+    "duration_accuracy_change": -11.8,
+    "wall_clock_reduction_percent": 69.9,
+    "cost_reduction_percent": 62.6,
+    "notes": [
+      "The jobs have different target durations, so absolute wall time and cost are supporting evidence rather than a controlled speed comparison.",
+      "Technical visual-health scoring detects existing QA flags but cannot detect malformed mathematical typography from pixels alone."
+    ]
+  },
+  "manual_contact_sheet_review": {
+    "review_scope": "Rendered contact sheet only; narration naturalness and audio/visual sync were not rated.",
+    "scores_out_of_5": {
+      "factual_accuracy": 4,
+      "teaching_evidence": 2,
+      "representation_fitness": 2,
+      "continuity": 3,
+      "composition_readability": 2,
+      "motion_pacing": 2,
+      "narration_quality": null,
+      "audio_visual_sync": null
+    },
+    "strengths": [
+      "The opening graph makes the geometric meaning of solving a linear system visible.",
+      "The storyboard chose cumulative continuity and returns to the line intersection in the resolution.",
+      "The numerical example and determinant values are mathematically correct."
+    ],
+    "critical_failures": [
+      "Primary matrix and determinant visuals are malformed or difficult to read in scenes 2, 3, and 5.",
+      "Scene 7 resolves mainly as text instead of visibly connecting both determinant ratios to the plotted intersection.",
+      "All seven scenes are flagged, including repeated-looking frames and several static endings."
+    ],
+    "root_cause_evidence": [
+      "Generated scenes manually assemble brackets and matrix entries from many independent Text objects.",
+      "None of the generated scene files uses the available matrix_label or fraction_label primitives.",
+      "The composer storyboard is coherent, but the code-generation stage does not reliably implement its representation contract."
+    ]
+  },
+  "decision": {
+    "expand_benchmark_matrix": false,
+    "reason": "Stop the paid matrix after the first case because the candidate fails the primary-visual readability gate.",
+    "next_action": "Make structured math primitives mandatory for matrix/fraction scenes, add pre-render structural checks, then rerun this same case before evaluating the remaining seven cases."
+  }
+}

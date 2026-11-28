@@ -1,0 +1,55 @@
+/* Design tokens (from legacy/style.css :root and [data-theme="light"]). */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Plus Jakarta Sans", Roboto, sans-serif;
+  --font-heading: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace;
+
+  --primary: #6366f1;
+  --primary-hover: #4f46e5;
+  --primary-light: #818cf8;
+  --accent-purple: #a855f7;
+  --accent-pink: #ec4899;
+  --accent-amber: #f59e0b;
+  --accent-emerald: #10b981;
+  --accent-cyan: #06b6d4;
+  --danger: #f87171;
+
+  --grad-primary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
+  --grad-text: linear-gradient(135deg, #ffffff 0%, #c084fc 45%, #818cf8 90%);
+
+  --bg: #05070e;
+  --surface: rgba(13, 17, 30, 0.82);
+  --surface-elevated: rgba(19, 26, 44, 0.88);
+  --surface-sunken: rgba(5, 8, 18, 0.85);
+  --surface-subtle: rgba(255, 255, 255, 0.045);
+  --surface-subtle-hover: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text: #f9fafb;
+  --text-muted: #9ca3af;
+  --text-faint: #7c8493;
+  --terminal-bg: #070a14;
+
+  --radius: 18px;
+  --radius-sm: 10px;
+  --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --grad-text: linear-gradient(135deg, #1e1b4b 0%, #7c3aed 50%, #4f46e5 100%);
+  --bg: #f8fafc;
+  --surface: rgba(255, 255, 255, 0.88);
+  --surface-elevated: rgba(241, 245, 249, 0.95);
+  --surface-sunken: rgba(241, 245, 249, 0.9);
+  --surface-subtle: rgba(15, 23, 42, 0.04);
+  --surface-subtle-hover: rgba(15, 23, 42, 0.08);
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --text: #0f172a;
+  --text-muted: #475569;
+  --text-faint: #5d6a7d; /* ~5.1:1 on subtle panels */
+  --terminal-bg: #0b1020;
+  --shadow: 0 24px 60px -30px rgba(15, 23, 42, 0.25);
+  color-scheme: light;
+}

@@ -1,0 +1,45 @@
+# Environment
+.env
+
+# Virtual environments
+.venv
+venv
+env
+uv.lock
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info
+dist
+build
+
+# Project specific
+/media/
+/backend/media/
+/content/
+video-output.json
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# Local AI tooling (Claude Code config, installed skill packages)
+.claude
+.agents
+skills-lock.json
+
+# OS
+.DS_Store
+Thumbs.db
+# Frontend
+frontend/node_modules/
+frontend/dist/

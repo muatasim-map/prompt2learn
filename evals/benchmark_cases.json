@@ -1,0 +1,125 @@
+[
+  {
+    "id": "math_cramers_rule",
+    "topic": "Explain Cramer's rule for a 2x2 linear system",
+    "domain": "mathematics",
+    "language": "en",
+    "target_duration": 60,
+    "explanation_mode": "conceptual_intuition",
+    "curriculum_profile": "aqa_a_level_mathematics",
+    "expected_visual_evidence": [
+      "equations transform into A x = b",
+      "one matrix column is replaced by b at a time",
+      "D, Dx and Dy connect to the same line intersection",
+      "det(A)=0 is shown as parallel or coincident lines"
+    ],
+    "quality_risks": ["determinant text slides", "malformed matrices", "generic fallback card"]
+  },
+  {
+    "id": "math_differentiation",
+    "topic": "Explain differentiation as instantaneous rate of change",
+    "domain": "mathematics",
+    "language": "en",
+    "target_duration": 60,
+    "explanation_mode": "derivation_visual_proof",
+    "curriculum_profile": "aqa_a_level_mathematics",
+    "expected_visual_evidence": [
+      "secant approaches a tangent",
+      "rise over run changes visibly",
+      "the tangent gradient connects to the derivative graph"
+    ],
+    "quality_risks": ["static symbolic derivation", "unlabelled axes", "excessive updater cost"]
+  },
+  {
+    "id": "physics_electric_motor",
+    "topic": "Explain how an electric motor works",
+    "domain": "physics",
+    "language": "en",
+    "target_duration": 60,
+    "explanation_mode": "general",
+    "curriculum_profile": "aqa_a_level_physics",
+    "expected_visual_evidence": [
+      "magnetic field and current directions are established",
+      "forces are placed on the correct coil sides",
+      "the force pair produces torque and rotation",
+      "the commutator reverses current at the correct time"
+    ],
+    "quality_risks": ["incorrect force direction", "decorative field lines", "rotation without cause"]
+  },
+  {
+    "id": "physics_waves",
+    "topic": "Explain superposition and standing waves",
+    "domain": "physics",
+    "language": "ar",
+    "target_duration": 60,
+    "explanation_mode": "conceptual_intuition",
+    "curriculum_profile": "aqa_a_level_physics",
+    "expected_visual_evidence": [
+      "two component waves add point by point",
+      "nodes and antinodes remain spatially consistent",
+      "Arabic labels remain readable beside symbols and units"
+    ],
+    "quality_risks": ["waves moving with inconsistent phase", "RTL overlap", "text replacing superposition"]
+  },
+  {
+    "id": "physics_projectile_tamil",
+    "topic": "Explain projectile motion using horizontal and vertical components",
+    "domain": "physics",
+    "language": "ta",
+    "target_duration": 60,
+    "explanation_mode": "general",
+    "curriculum_profile": "aqa_a_level_physics",
+    "expected_visual_evidence": [
+      "velocity resolves into horizontal and vertical components",
+      "vertical acceleration changes only the vertical component",
+      "Tamil labels remain readable with equations and units"
+    ],
+    "quality_risks": ["formal bookish narration", "Unicode font failure", "incorrect vector direction"]
+  },
+  {
+    "id": "general_odoo_inventory",
+    "topic": "Train a warehouse user to receive products and validate an inventory receipt",
+    "domain": "business_software",
+    "language": "en",
+    "target_duration": 60,
+    "explanation_mode": "worked_example",
+    "curriculum_profile": "general",
+    "expected_visual_evidence": [
+      "the receipt moves through ordered workflow states",
+      "requested and received quantities remain distinguishable",
+      "validation visibly changes stock state"
+    ],
+    "quality_risks": ["invented interface details", "generic flowchart", "steps disconnected from outcomes"]
+  },
+  {
+    "id": "math_probability_spanish",
+    "topic": "Explica la distribución binomial con un ejemplo visual",
+    "domain": "mathematics",
+    "language": "es",
+    "target_duration": 60,
+    "explanation_mode": "worked_example",
+    "curriculum_profile": "aqa_a_level_mathematics",
+    "expected_visual_evidence": [
+      "repeated trials accumulate into a probability distribution",
+      "success and failure probabilities remain consistent",
+      "Spanish labels remain natural beside notation and numbers"
+    ],
+    "quality_risks": ["literal translation", "incorrect probability scale", "static formula slide"]
+  },
+  {
+    "id": "physics_refraction_french",
+    "topic": "Explique la réfraction et la loi de Snell-Descartes",
+    "domain": "physics",
+    "language": "fr",
+    "target_duration": 60,
+    "explanation_mode": "conceptual_intuition",
+    "curriculum_profile": "aqa_a_level_physics",
+    "expected_visual_evidence": [
+      "incident and refracted rays share the same normal",
+      "angles are measured from the normal",
+      "parameter change visibly alters the refracted angle",
+      "French labels preserve equations and units"
+    ],
+    "quality_risks": ["angles measured from the surface", "wrong ray direction", "unnatural translation"]
+  }
+]

@@ -1,0 +1,48 @@
+{
+  "case_id": "cramers_rule_2x2",
+  "run_type": "controlled_after_structured_math_contract",
+  "job_id": "49ebe6f6-fcbd-435e-b482-6fc8880ca66f",
+  "settings": {
+    "provider_model": "gemini-3.5-flash-lite",
+    "language": "en",
+    "target_duration_seconds": 60,
+    "bypass_cache": true,
+    "bypass_scene_cache": true
+  },
+  "measured": {
+    "output_duration_seconds": 57.02,
+    "output_size_mb": 2.11,
+    "wall_clock_seconds": 225.8,
+    "compile_seconds": 225.8,
+    "llm_calls": 22,
+    "input_tokens": 137457,
+    "output_tokens": 24705,
+    "cost_usd": 0.017721,
+    "failed_render_attempts": 9,
+    "fallback_scene_count": 2,
+    "flagged_scene_count": 7,
+    "flag_counts": {
+      "manual_structured_math_layout": 6,
+      "long_static_run": 2,
+      "near_identical_to_previous_scene": 3,
+      "no_meaningful_change": 1,
+      "static_end_padding": 3
+    }
+  },
+  "manual_visual_review": {
+    "factual_accuracy": 3,
+    "teaching_evidence": 3,
+    "representation_fitness": 3,
+    "continuity": 2,
+    "composition_readability": 2,
+    "motion_pacing": 2,
+    "narration_sync": null,
+    "notes": [
+      "Matrix helper usage produced readable bracketed matrices in several scenes.",
+      "Two scenes still fell back after unsupported generated APIs; one rendered a placeholder-style VGroup label.",
+      "This is an improvement in structured notation, but not yet a pass for a polished Cramer lesson."
+    ]
+  },
+  "decision": "continue_iteration",
+  "next_focus": "verified helper API examples and deterministic placeholder/unsupported-API checks"
+}
