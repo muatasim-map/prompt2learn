@@ -91,6 +91,19 @@ _semaphore: Optional[threading.BoundedSemaphore] = None
 _semaphore_limit: int = 0
 
 
+_GEMINI_THINKING_LEVELS = {
+    "minimal": "MINIMAL", "low": "LOW", "medium": "MEDIUM", "high": "HIGH",
+}
+
+
+def gemini_thinking_config(level: str):
+    """Build the Gemini ``ThinkingConfig`` for a level name (low/medium/high)."""
+    key = _GEMINI_THINKING_LEVELS.get((level or "").strip().lower())
+    if key is None:
+        raise ValueError(f"unknown Gemini thinking level: {level!r}")
+    return genai_types.ThinkingConfig(thinking_level=getattr(genai_types.ThinkingLevel, key))
+
+
 def _get_semaphore(limit: int) -> threading.BoundedSemaphore:
     global _semaphore, _semaphore_limit
     with _state_lock:
@@ -215,6 +228,7 @@ class LLMService:
         system: str,
         prompt: str,
         response_schema: Any = None,
+        thinking: str = "",
     ) -> Tuple[str, int, int]:
         """Returns ``(text, input_tokens, output_tokens)``.
 
@@ -228,6 +242,8 @@ class LLMService:
         if response_schema is not None:
             # SDK accepts Pydantic models / list[Model] as response_schema.
             config_kwargs["response_schema"] = response_schema
+        if thinking:
+            config_kwargs["thinking_config"] = gemini_thinking_config(thinking)
         config = genai_types.GenerateContentConfig(**config_kwargs)
         response = self._client().models.generate_content(
             model=model, contents=prompt, config=config
@@ -301,7 +317,10 @@ class LLMService:
             )
             try:
                 with self._concurrency_guard():
-                    text, in_tok, out_tok = self._raw_gemini_call(model, system, prompt, response_schema)
+                    thinking = self.roles.effort_for(role)
+                    extra = {"thinking": thinking} if thinking else {}
+                    text, in_tok, out_tok = self._raw_gemini_call(
+                        model, system, prompt, response_schema, **extra)
                 self._record_success(model)
                 return text, None, in_tok, out_tok
             except LLMError as exc:

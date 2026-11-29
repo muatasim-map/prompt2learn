@@ -1,5 +1,6 @@
 from flask import Flask, Response, g, request, jsonify, send_from_directory
 from flask_cors import CORS
+import hmac
 import os
 import sys
 import threading
@@ -25,7 +26,18 @@ from p2l.core.learning_profiles import (
     normalize_explanation_mode,
 )
 from p2l.core.language_config import normalize_language
-from p2l.llm.config import DEFAULT_DURATION_SECONDS, DEFAULT_MODEL, MAX_TOPIC_CHARS
+from p2l.jobs.job_history import cleanup_old_jobs, list_jobs
+from p2l.llm.config import (
+    DEFAULT_DURATION_SECONDS,
+    DEFAULT_MODEL,
+    HYBRID_UI_VALUE,
+    MAX_TOPIC_CHARS,
+    ProviderUnavailableError,
+    UnknownModelError,
+    hybrid_value,
+    resolve_model_selection,
+    supported_model_values,
+)
 
 # Get absolute path to frontend directory
 from p2l.core.app_build import FRONTEND_DIR  # frontend/dist (npm run build)
@@ -51,6 +63,39 @@ def _error_response(message, status_code, category, **details):
     if details:
         payload['details'] = details
     return jsonify(payload), status_code
+
+
+def _client_ip() -> str:
+    return request.remote_addr or "unknown"
+
+
+_generate_hits: dict = {}
+
+
+@app.before_request
+def guard_api():
+    """Optional protection for a deployed server (both off for localhost).
+
+    ``P2L_ACCESS_TOKEN``: POST routes need ``Authorization: Bearer <token>`` or
+    ``X-P2L-Token``. ``P2L_GENERATE_PER_HOUR``: per-IP cap on new lessons.
+    """
+    if request.method != "POST" or not request.path.startswith("/api/"):
+        return None
+    token = os.environ.get("P2L_ACCESS_TOKEN", "").strip()
+    if token:
+        sent = request.headers.get("X-P2L-Token") or request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(sent.encode(), token.encode()):
+            return _error_response("Access token required", 401, "unauthorized")
+    if request.path == "/api/generate":
+        limit = int(os.environ.get("P2L_GENERATE_PER_HOUR", "0") or 0)
+        if limit > 0:
+            now = time.time()
+            hits = [t for t in _generate_hits.get(_client_ip(), []) if now - t < 3600]
+            if len(hits) >= limit:
+                return _error_response(f"Limit of {limit} lessons per hour reached", 429, "rate_limited")
+            hits.append(now)
+            _generate_hits[_client_ip()] = hits
+    return None
 
 
 @app.before_request
@@ -135,7 +180,19 @@ def generate_video():
                 build=info,
             )
 
-        llm_provider = data.get('llm_provider', DEFAULT_MODEL)
+        llm_provider = str(data.get('llm_provider') or DEFAULT_MODEL).strip().lower()
+        if llm_provider == HYBRID_UI_VALUE:
+            llm_provider = hybrid_value(
+                str(data.get('story_model') or '').strip().lower(),
+                str(data.get('coder_model') or '').strip().lower(),
+            )
+        try:
+            resolve_model_selection(llm_provider)
+        except UnknownModelError as exc:
+            return _error_response(str(exc), 400, 'invalid_request', field='llm_provider',
+                                   supported=supported_model_values())
+        except ProviderUnavailableError as exc:
+            return _error_response(str(exc), 503, 'unavailable_model', field='llm_provider')
         enable_tts = data.get('enable_tts', True)
         tts_provider = data.get('tts_provider')
         tts_voice = data.get('tts_voice')
@@ -298,6 +355,16 @@ def retry_scene_video():
     }), 202
 
 
+@app.route('/api/jobs', methods=['GET'])
+def list_past_jobs():
+    """Recent lessons (newest first) from the saved job records."""
+    try:
+        limit = int(request.args.get('limit', 20))
+    except ValueError:
+        limit = 20
+    return jsonify({'jobs': list_jobs(limit)})
+
+
 @app.route('/api/progress/<job_id>', methods=['GET'])
 def get_progress(job_id):
     """Get video generation progress"""
@@ -387,6 +454,9 @@ def main(*, managed=False):
         print("Readiness: all required generation dependencies are available")
     else:
         print(f"Readiness: missing {', '.join(readiness['failed_checks'])}")
+    removed = cleanup_old_jobs()
+    if removed:
+        print(f"Retention: removed {removed} old job folder(s) (P2L_MEDIA_RETENTION_DAYS)")
     if managed:
         from werkzeug.serving import make_server
 

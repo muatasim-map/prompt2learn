@@ -77,6 +77,7 @@ export function useStudio(api: Api = defaultApi) {
   const [state, setState] = useState<StudioState>(initial);
   const poller = useRef<Poller | null>(null);
   const jobRef = useRef<string | null>(null);
+  const seqRef = useRef(0); // last progress message shown; a resumed poll starts after it
 
   const log = useCallback((text: string, type?: "info" | "success" | "error" | "warning") => {
     setState((s) => ({ ...s, logs: [...s.logs, parseLogLine(text, type)] }));
@@ -122,14 +123,16 @@ export function useStudio(api: Api = defaultApi) {
     (jobId: string) => {
       poller.current?.stop();
       poller.current = startPoller(jobId, api.progress, {
-        onUpdate: (data, fresh) =>
+        onUpdate: (data, fresh) => {
+          if (fresh.length) seqRef.current = fresh[fresh.length - 1].seq;
           setState((s) => ({
             ...s, progress: data, reconnecting: 0,
             logs: fresh.length ? [...s.logs, ...fresh.map((m) => parseLogLine(m.text))] : s.logs,
-          })),
+          }));
+        },
         onDone: handleDone,
         onConnectionError: (failures) => setState((s) => ({ ...s, reconnecting: failures })),
-      });
+      }, undefined, seqRef.current);
     },
     [api, handleDone],
   );
@@ -145,6 +148,7 @@ export function useStudio(api: Api = defaultApi) {
 
   const generate = useCallback(
     async (payload: GenerateRequest) => {
+      seqRef.current = 0;
       setState((s) => ({ ...initial, logs: [], phase: "running", startedAt: Date.now() }));
       try {
         const data = await api.generate(payload);

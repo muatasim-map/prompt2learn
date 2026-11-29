@@ -4,8 +4,8 @@ One entry per decision that is not obvious from the code, with the reason. Add a
 
 ## Product and defaults
 
-**Default model is Gemini 3.5 Flash Lite, 2 minutes, caches bypassed.**
-Flash Lite costs about $0.08 for a 2-minute video; Terra with tool checks costs about $0.50 and GemTerra about $0.70. Caches are bypassed so a new lesson always reflects the latest code and prompts. The Studio form and the API use the same defaults.
+**Default model is Gemini 3.5 Flash Lite Medium, 2 minutes, caches bypassed.**
+Flash Lite costs about $0.08 for a 2-minute video at its old no-thinking setting (medium thinking is untested and may cost a little more); Terra with tool checks costs about $0.50. Caches are bypassed so a new lesson always reflects the latest code and prompts. The Studio form and the API use the same defaults.
 
 **Paid test runs use Flash Lite, and need the owner's approval.**
 Live runs cost real money and a bad run teaches little. A cheap model keeps iteration affordable.
@@ -38,11 +38,11 @@ Every scene is generated from its own narration and storyboard. No stored scene 
 
 ## Routing and models
 
-**GemTerra sends object-heavy scenes to Terra and keeps text-light ones on Gemini.**
-Flash Lite drew weak pictures for object scenes (faint subjects, garbled labels). Rules can only send a scene up. In practice object-heavy lessons route nearly everything to Terra, so GemTerra is mostly "Gemini plans, Terra builds".
+**Seven choices only: Flash Lite medium/high, Sol low, Terra low, Luna low/medium, and Hybrid.**
+The earlier routes (DeepGem, DeepSeek, GemTerra, TerraGem, SolGem, SolTerra, TerraSol, Luna high) were removed. GemTerra sent every scene of an object-heavy lesson to Terra, so runs took 21-29 minutes and cost $0.71-$0.96. Removed values are rejected with a clear error, never mapped to another model silently.
 
-**The Gemini tier has no one-shot fallback inside GemTerra; it hands over to Terra.**
-A failed Gemini scene is better rebuilt by the stronger model than retried the same way.
+**Hybrid is a story model plus a coder model with fixed levels.**
+Flash Lite medium; Terra, Sol and Luna low. The user does not pick levels, so hybrid stays predictable. There is no per-scene routing or handover: every scene uses the coder.
 
 **OpenAI tool calls retry with reasoning off when the API refuses tools plus `reasoning_effort`.**
 `gpt-6.1-terra` returns HTTP 400 for that combination on Chat Completions. Without the retry every scene fell back to one-shot with no checks.

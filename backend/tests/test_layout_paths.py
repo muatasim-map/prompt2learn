@@ -79,7 +79,7 @@ def test_studio_page_serves_the_build_or_explains_how_to_build_it(tmp_path, monk
 def test_api_defaults_are_flash_lite_two_minutes_and_fresh_caches():
     from p2l.llm import config
 
-    assert config.DEFAULT_MODEL == "gemini-3.5-flash-lite"
+    assert config.DEFAULT_MODEL == "flash-lite-medium"
     assert config.DEFAULT_DURATION_SECONDS == 120
     source = inspect.getsource(__import__("p2l.api.main", fromlist=["x"]).generate_video)
     assert "data.get('bypass_cache', True)" in source and "data.get('bypass_scene_cache', True)" in source

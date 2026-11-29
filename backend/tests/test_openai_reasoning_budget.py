@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 
-from p2l.llm.config import resolve_model_roles
+from p2l.llm.config import ModelRoles
 from p2l.llm.llm_service import LLMError, LLMService
 
 
@@ -32,7 +32,14 @@ class _Client:
 @pytest.fixture
 def luna(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test")
-    return LLMService(resolve_model_roles("luna-high"))
+    # "high" is no longer a selectable route, but the budget guard still applies
+    # to any provider call that carries it.
+    model = "openai/gpt-6-luna"
+    return LLMService(ModelRoles(
+        provider="openai", script=model, storyboard=model, animation=model, repair=model,
+        fallback=None, script_effort="high", storyboard_effort="high",
+        animation_effort="high", repair_effort="high",
+    ))
 
 
 def test_high_effort_gets_larger_budget_and_bare_model_id(luna):

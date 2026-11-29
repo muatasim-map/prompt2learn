@@ -9,7 +9,7 @@ Prompt2Learn turns a lesson topic into a narrated Manim video: script → review
 ## Hard rules
 
 1. **No paid calls without the owner's explicit approval.** That means any real model call, live generation, or video job. Tests are fully mocked and free. Ask first, state the expected cost, then run.
-2. **Paid test runs use Gemini 3.5 Flash Lite** (about $0.08 for 2 minutes) unless the owner names another model. Any topic is fine. Do not use GemTerra, Terra, Sol or Luna for a test unless asked: a Terra run costs about $0.50.
+2. **Paid test runs use Gemini 3.5 Flash Lite Medium** (default; the cheapest) unless the owner names another model. Any topic is fine. Do not use Terra, Sol, Luna or a hybrid with them for a test unless asked: a Terra run costs about $0.50.
 3. **Never print, log, commit or paste API keys.** Keys live in `backend/.env` (gitignored). When inspecting `.env`, show variable names only.
 4. **Do not change timing and pacing rules** in the scene prompts (the fast-paced transformation style is intentional).
 5. **No hardcoded topic solutions**, copied scenes or stored asset libraries. Every scene is generated for its own narration.
@@ -20,7 +20,7 @@ Prompt2Learn turns a lesson topic into a narrated Manim video: script → review
 
 | Setting | Value | Where it lives |
 |---|---|---|
-| Model | `gemini-3.5-flash-lite` | `backend/p2l/llm/config.py` `DEFAULT_MODEL`, `frontend/src/config/options.ts` |
+| Model | `flash-lite-medium` | `backend/p2l/llm/config.py` `DEFAULT_MODEL`, `frontend/src/config/options.ts` |
 | Length | 120 s | `DEFAULT_DURATION_SECONDS`, `DEFAULT_DURATION` |
 | Caches | script and scene caches bypassed | `main.py` generate handler, `GenerateForm.tsx` |
 

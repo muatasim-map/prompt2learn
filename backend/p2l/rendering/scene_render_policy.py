@@ -32,6 +32,10 @@ ACTIONABLE_VISUAL_FLAGS = frozenset({
 })
 
 
+# Flags that always trigger the one bounded visual repair (see visual_repair_reason).
+_ALWAYS_REPAIR_FLAGS = frozenset({visual_qa.FLAG_NO_CHANGE, visual_qa.FLAG_EDGE_CLIP})
+
+
 def is_timeout_error(compile_error: Optional[str]) -> bool:
     """Detect the compile-timeout message emitted by ``compile_video``."""
     return bool(compile_error) and "Timeout: compilation exceeded" in compile_error
@@ -112,6 +116,24 @@ def visual_repair_reason(
             scene_checks.build_structured_math_feedback(
                 [scene_checks.FLAG_MANUAL_MATH_LAYOUT]
             ),
+        )
+    # A scene that barely changes, or sits on the frame edge, is visibly flawed
+    # (a near-empty slide, cropped content), so repair it even when optional
+    # advisory repairs are off. One bounded attempt, as for any visual repair.
+    firm = set(report.get("flags") or []) & _ALWAYS_REPAIR_FLAGS
+    if firm:
+        problems, fixes = [], []
+        if visual_qa.FLAG_NO_CHANGE in firm:
+            problems.append("insufficient meaningful visual change")
+            fixes.append("use persistent-object transformations or focused emphasis so something "
+                         "changes every 2-4 seconds")
+        if visual_qa.FLAG_EDGE_CLIP in firm:
+            problems.append("content too close to the frame edge")
+            fixes.append("recompose and scale content inside safe frame margins")
+        return (
+            ", ".join(problems),
+            "Visual QA found " + "; ".join(problems) + ". Fix only these issues: " + "; ".join(fixes)
+            + ". Preserve the explanation, duration, semantic colors, and narration order.",
         )
     if not allow_advisory:
         return None

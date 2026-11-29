@@ -82,18 +82,36 @@ def _parse_args(raw: Any) -> dict:
         return {"__unparsed__": str(raw)[:200]}
 
 
+MAX_REQUEST_ATTEMPTS = 4
+MAX_RETRY_WAIT_SECONDS = 65  # a per-minute quota clears within a minute
+
+
+def retry_wait_seconds(exc: BaseException, attempt: int) -> int:
+    """Seconds to wait before retrying: the server's own hint when it gave one.
+
+    A Gemini free-tier 429 says ``retry_after=30s``; waiting less just burns
+    another attempt, so honour the hint (bounded), else back off 8s per attempt.
+    """
+    from p2l.llm.errors import quota_details
+
+    hint = quota_details(exc).get("retry_after_seconds")
+    if hint:
+        return min(MAX_RETRY_WAIT_SECONDS, int(hint) + 2)
+    return 8 * attempt
+
+
 def _with_retry(service, fn, *, provider: str, model: str, role: str):
     """One request with a short bounded retry on rate limits / transient errors."""
     last: Optional[BaseException] = None
-    for attempt in range(1, 4):
+    for attempt in range(1, MAX_REQUEST_ATTEMPTS + 1):
         try:
             with service._concurrency_guard():
                 return fn()
         except Exception as exc:  # categorize like the one-shot path
             last = exc
             category = _categorize(exc)
-            if category in (CAT_RATE_LIMIT, CAT_TRANSIENT) and attempt < 3:
-                wait = 8 * attempt
+            if category in (CAT_RATE_LIMIT, CAT_TRANSIENT) and attempt < MAX_REQUEST_ATTEMPTS:
+                wait = retry_wait_seconds(exc, attempt)
                 service._emit(provider=provider, model=model, role=role,
                               note=f"tool loop {category}; retrying in {wait}s")
                 time.sleep(wait)
@@ -181,13 +199,19 @@ class _GeminiAdapter:
         self.types, self.service, self.model, self.role = types, service, model, role
         self.client = service._client()
         self.contents: List[Any] = [types.Content(role="user", parts=[types.Part(text=prompt)])]
-        self.config = types.GenerateContentConfig(
+        config_kwargs = dict(
             system_instruction=system,
             tools=[types.Tool(function_declarations=[
                 types.FunctionDeclaration(name=t.name, description=t.description,
                                           parameters_json_schema=t.parameters) for t in tools])],
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
+        thinking = service.roles.effort_for(role)
+        if thinking:
+            from p2l.llm.llm_service import gemini_thinking_config
+
+            config_kwargs["thinking_config"] = gemini_thinking_config(thinking)
+        self.config = types.GenerateContentConfig(**config_kwargs)
 
     def step(self):
         response = _with_retry(
@@ -318,7 +342,8 @@ def run_tool_loop(
                 text_out, accepted = f"Tool error: {type(exc).__name__}: {exc}"[:500], False
             text_out = _clip(text_out)
             result.calls.append({"round": round_no, "tool": name, "ok": accepted or name != terminal_tool,
-                                 "summary": text_out.splitlines()[0][:160] if text_out else ""})
+                                 "summary": text_out.splitlines()[0][:160] if text_out else "",
+                                 "detail": text_out[:700]})
             service._emit(provider=result.provider, model=result.model, role=role, tool_call=name,
                           note=f"tool {name}: {text_out.splitlines()[0][:120] if text_out else ''}")
             if name == terminal_tool and accepted:

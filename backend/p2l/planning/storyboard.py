@@ -852,8 +852,12 @@ def generate_storyboard(
     motion_violations = storyboard_motion_violations(storyboard, scenes, target_duration)
     diversity_violations = check_diversity(storyboard, target_duration)
     violations = structural_violations + motion_violations + diversity_violations
-    if violations:
-        print(f"[STORYBOARD] Contract violations, one repair: {violations}")
+    # An incomplete storyboard (a model sometimes returns 1 of 20 scenes) gets a
+    # second repair; advisory diversity notes still get just one.
+    for _attempt in range(2 if structural_violations else 1):
+        if not violations:
+            break
+        print(f"[STORYBOARD] Contract violations, repair {_attempt + 1}: {violations}")
         try:
             repair = service.generate(
                 role="storyboard", system=_SYSTEM,
@@ -876,6 +880,8 @@ def generate_storyboard(
                 violations = repaired_violations
         except ScriptValidationError as exc:
             print(f"[STORYBOARD] Repair invalid, keeping original: {exc}")
+        if not structural_violations:
+            break
 
     structural_violations = storyboard_contract_violations(storyboard, len(scenes))
     if structural_violations:

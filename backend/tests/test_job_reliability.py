@@ -113,7 +113,7 @@ def test_rate_limited_retry_uses_flash_lite_only_for_recovery(monkeypatch):
         "job_id": "quota-retry-job",
         "status": "failed",
         "error_category": "rate_limit",
-        "llm_provider": "gemini-3.6-flash",
+        "llm_provider": "flash-lite-high",
         "video_data": [{"text": "A", "animation": "Show A"}],
         "metadata": {"scene_failures": [{"scene": 2, "error_category": "rate_limit"}]},
     }
@@ -121,7 +121,7 @@ def test_rate_limited_retry_uses_flash_lite_only_for_recovery(monkeypatch):
 
     assert vg.retry_failed_generation("quota-retry-job") is True
 
-    assert vg.jobs["quota-retry-job"]["metadata"]["quota_recovery_model"] == "gemini-3.5-flash-lite"
+    assert vg.jobs["quota-retry-job"]["metadata"]["quota_recovery_model"] == "flash-lite-medium"
     assert started == ["quota-retry-job"]
 
 

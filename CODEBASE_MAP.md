@@ -37,9 +37,9 @@ Layer order: `core < llm < {planning, authoring, rendering, media, quality} < jo
 ### `llm/`: models and providers
 | File | Purpose |
 |---|---|
-| `config.py` | **Model routes.** `resolve_model_selection`, `resolve_model_roles`, DeepGem, GemTerra (`route_gemterra_scenes`), SolTerra/TerraSol, `DEFAULT_MODEL`, `DEFAULT_DURATION_SECONDS`, API-key lookup. |
+| `config.py` | **Model catalog.** `SINGLE_MODELS`, `HYBRID_MODELS`, `resolve_model_selection`, `resolve_model_roles`, `story_roles_for`, `UnknownModelError`, `DEFAULT_MODEL`, `DEFAULT_DURATION_SECONDS`, API-key lookup. |
 | `llm_service.py` | `LLMService.generate` / `run_tools`: retries, cooldowns, concurrency, spend-cap check. |
-| `llm_tools.py` | Native tool calling for Gemini, OpenAI, DeepSeek and Claude (`run_tool_loop`). |
+| `llm_tools.py` | Native tool calling for Gemini (with thinking levels), OpenAI and DeepSeek (`run_tool_loop`). |
 | `errors.py` | `LLMError`, error categories, secret-free error messages. |
 | `pricing.py` | Per-model token prices and cost calculation. |
 | `retry_policy.py`, `model_ids.py` | Retry settings; provider model-id mapping. |
@@ -92,8 +92,9 @@ Layer order: `core < llm < {planning, authoring, rendering, media, quality} < jo
 ### `jobs/`: the job lifecycle
 | File | Purpose |
 |---|---|
-| `video_generator.py` | `start_video_generation`, `generate_script_workflow`, `generate_rendering_workflow`, `_render_scene`, `_generate_and_compile` (compile/repair loop, GemTerra handover), retries. **Largest file; split candidate.** |
+| `video_generator.py` | `start_video_generation`, `generate_script_workflow`, `generate_rendering_workflow`, `_render_scene`, `_generate_and_compile` (compile/repair loop), retries. **Largest file; split candidate.** |
 | `job_store.py` | In-memory job state, manifests, `update_job_status`. |
+| `job_history.py` | `list_jobs` (past lessons from manifests) and `cleanup_old_jobs` (optional retention). |
 | `duration_sync.py`, `spend.py`, `scene_helpers.py` | Pure helpers moved out of `video_generator.py`. |
 
 ### `api/`
@@ -107,11 +108,12 @@ Layer order: `core < llm < {planning, authoring, rendering, media, quality} < jo
 | Route | Purpose |
 |---|---|
 | `GET /` | Serves `frontend/dist/index.html` with the build id inserted (503 with instructions if not built). |
-| `POST /api/generate` | Start a job; fields: `topic`, `llm_provider`, `target_duration`, `language`, `tts_*`, `bypass_*`, `explanation_mode`, `curriculum_profile`. |
+| `POST /api/generate` | Start a job; fields: `topic`, `llm_provider` (plus `story_model` and `coder_model` for `hybrid`), `target_duration`, `language`, `tts_*`, `bypass_*`, `explanation_mode`, `curriculum_profile`. |
 | `POST /api/generate/continue` | Approve the reviewed scenes (`job_id`, `video_data`). |
 | `POST /api/generate/cancel` | Cancel a queued, running or awaiting-review job (`job_id`). Returns `cancelled` (stopped at once) or `cancelling` (worker stops at its next checkpoint). |
 | `POST /api/generate/retry` | Retry a failed or cancelled job, reusing finished work. |
 | `POST /api/generate/retry-scene` | Retry or replace one scene. |
+| `GET /api/jobs?limit=<n>` | Recent lessons (newest first) from saved job records; feeds the Studio's "Recent lessons". |
 | `GET /api/progress/<id>?since=<seq>` | Job state and new log messages. |
 | `GET /media/<path>` | Generated files. |
 | `GET /api/health` | Readiness and build id. |
@@ -127,15 +129,15 @@ Layer order: `core < llm < {planning, authoring, rendering, media, quality} < jo
 | `features/review/ReviewEditor.tsx`, `scenes.ts` | Storyboard editor and its pure operations (split, merge, reorder…). |
 | `features/progress/ProgressPanel.tsx`, `log.ts` | Steps, activity log, log filters. |
 | `features/result/ResultPanel.tsx` | Video, code, links, per-scene recovery. |
+| `features/history/RecentLessons.tsx` | Past lessons list; links reopen a job through `?job=`. |
 | `landing/Landing.tsx`, `styles/` | Marketing sections; tokens (dark/light) and CSS. |
 
 ## To change X, edit Y, test Z
 
 | To change | Edit | Test with |
 |---|---|---|
-| Default model, length or cache behaviour | `llm/config.py`, `frontend/src/config/options.ts`, `api/main.py` | `test_layout_paths`, `test_gemterra`, `studio.test.tsx` |
-| Add or route a model; a price | `llm/config.py`, `llm/pricing.py` | `test_strict_model_selection`, `test_hybrid_model_routing`, `test_openai_split_routes` |
-| Which scenes go to which model (GemTerra) | `llm/config.py` `gemterra_scene_is_heavy`; handover in `jobs/video_generator.py` | `test_gemterra` |
+| Default model, length or cache behaviour | `llm/config.py`, `frontend/src/config/options.ts`, `api/main.py` | `test_layout_paths`, `test_model_catalog`, `studio.test.tsx` |
+| Add or change a model choice; a price | `llm/config.py`, `llm/pricing.py`, `frontend/src/config/options.ts` | `test_model_catalog`, `test_model_api`, `studio.test.tsx` |
 | Provider retries, tool calling | `llm/llm_service.py`, `llm/llm_tools.py` | `test_llm_service`, `test_tool_calling` |
 | Script length or narration wording | `planning/animations.py` | `test_script_duration` |
 | Storyboard fields | `planning/storyboard.py`, `core/schemas.py` | `test_storyboard`, `test_schemas` |

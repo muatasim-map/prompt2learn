@@ -67,13 +67,13 @@ TOOL_SPECS: List[ToolSpec] = [
 ]
 
 TOOL_INSTRUCTIONS = """TOOLS (the runner executes them; they only report measured facts):
-- dry_run(code): compile check, no rendering.
+- dry_run(code): compile check, no rendering. When it compiles it ALSO returns the layout and timing reports.
 - check_layout(code): text outside the safe frame, overlapping labels, text under 22, missing must-show items.
 - check_timing(code): real motion seconds vs the narration, and any frozen tail.
 - submit(code, class_name): the final answer.
-Workflow: write the scene, call check_layout and check_timing on it (they also compile it),
-fix what they report, then run check_layout again on the FIXED code: submit is refused
-until check_layout prints PASS for that exact code. Do not put the code in plain text. At most
+Workflow: write the scene and call dry_run on it (one report: compile, layout, timing),
+fix what it reports, then call dry_run again on the FIXED code and submit once LAYOUT prints PASS:
+submit is refused until check_layout passes for that exact code. Do not put the code in plain text. At most
 {rounds} rounds; submit before the last one. The runner pads any time left after your
 last motion with a still frame, so spread your animation across the narration instead."""
 
@@ -137,7 +137,8 @@ class SceneToolbox:
         self.probes = 0
         self.last_submit: Optional[dict] = None
         self.submit_refusals = 0
-        self.best_compiled: Optional[dict] = None  # last code that compiled
+        self.best_compiled: Optional[dict] = None  # compiled code with the fewest layout issues
+        self._best_issues: Optional[int] = None
         self.last_report: Optional[dict] = None
 
     # ----- probe ---------------------------------------------------------- #
@@ -204,7 +205,10 @@ class SceneToolbox:
         report["class_name"] = cls
         self._cache[key] = report
         if report.get("ok"):
-            self.best_compiled = {"content": code, "class_name": cls}
+            # Prefer code whose layout issues are known and fewest; a new,
+            # unchecked version only replaces one with known issues if none known.
+            if self.best_compiled is None or self._best_issues is None:
+                self.best_compiled = {"content": code, "class_name": cls}
             self.last_report = report
         return report, code, None
 
@@ -233,12 +237,18 @@ class SceneToolbox:
             ("\n".join(tail) if not detail else "")
 
     def dry_run(self, code: str) -> str:
+        """Compile, and when it compiles also report layout and timing in one go.
+
+        The model used to spend one round on each of dry_run, check_layout and
+        check_timing; one combined report leaves the rounds for fixing.
+        """
         report, code, early = self.probe(code)
         if early:
             return early
         if not report.get("ok"):
             return self._error_text(report, code).rstrip()
-        return f"PASS: compiles. {report.get('total', 0):.1f}s of motion, {len(report.get('beats', []))} beats."
+        head = f"PASS: compiles. {report.get('total', 0):.1f}s of motion, {len(report.get('beats', []))} beats."
+        return "\n".join([head, "LAYOUT: " + self.check_layout(code), "TIMING: " + self.check_timing(code)])
 
     def check_layout(self, code: str) -> str:
         report, code, early = self.probe(code)
@@ -302,6 +312,10 @@ class SceneToolbox:
         except Exception:
             pass
         self._layout_seen()[hashlib.sha1(code.encode("utf-8")).hexdigest()] = len(issues)
+        if self._best_issues is None or len(issues) <= self._best_issues:
+            self._best_issues = len(issues)
+            cls = report.get("class_name") or _scene_class(code) or ""
+            self.best_compiled = {"content": code, "class_name": cls}
         if not issues:
             return "PASS: no overlaps, nothing outside the safe frame, text sizes fine."
         return f"{len(issues)} issue(s):\n- " + "\n- ".join(issues)

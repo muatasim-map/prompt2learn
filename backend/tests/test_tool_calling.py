@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 
-from p2l.llm.config import resolve_model_roles
+from p2l.llm.config import ModelRoles
 from p2l.llm.llm_service import CAT_BUDGET, LLMError, LLMService
 from p2l.llm.llm_tools import ToolSpec, run_tool_loop
 from p2l.authoring.scene_tools import TOOL_SPECS, SceneToolbox
@@ -50,7 +50,11 @@ class _Client:
 def deepseek(monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "test")
     events = []
-    svc = LLMService(resolve_model_roles("deepseek"), status=events.append)
+    svc = LLMService(ModelRoles(
+        provider="deepseek", script="deepseek-flash", storyboard="deepseek-flash",
+        animation="deepseek-flash", repair="deepseek-flash", fallback=None,
+        script_effort="high", storyboard_effort="high", animation_effort="high",
+        repair_effort="high"), status=events.append)
     svc.events = events
     return svc
 

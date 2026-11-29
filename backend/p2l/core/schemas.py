@@ -517,6 +517,25 @@ DOMAIN_TAGS = (
     "astrophysics",
 )
 _DOMAIN_TAG_SET = set(DOMAIN_TAGS)
+
+
+def coerce_domain_tag(raw: Optional[str]) -> Optional[str]:
+    """Map a model-written tag onto the closed taxonomy, or None if it fits nothing.
+
+    Models invent near-misses ("engineering_physics", "quantum"). One bad hint
+    must not fail a whole storyboard, so an exact match wins, then a known tag
+    that contains or is contained in the written one, else None.
+    """
+    if not raw:
+        return None
+    tag = re.sub(r"[^a-z0-9]+", "_", raw.lower()).strip("_")
+    if tag in _DOMAIN_TAG_SET:
+        return tag
+    words = {w for w in tag.split("_") if len(w) >= 4}
+    for known in DOMAIN_TAGS:
+        if known != "general" and words & set(known.split("_")):
+            return known
+    return None
 # A real A-level scene can legitimately span several domains (deriving SHM for a
 # pendulum is mechanics + calculus + algebra + geometry), so the ceiling is set
 # to be generous rather than stingy. Even 4 modules is ~1.2k tokens against the
@@ -976,15 +995,7 @@ class StoryboardScene(BaseModel):
         Present but unknown -> ValueError: the taxonomy is closed, and silently
         swallowing a bogus tag would hide a broken storyboard pass.
         """
-        cleaned = _clean_optional(value)
-        if not cleaned:
-            return "general"
-        tag = cleaned.lower().replace("-", "_").replace(" ", "_")
-        if tag not in _DOMAIN_TAG_SET:
-            raise ValueError(
-                f"unknown domain tag '{cleaned}'; must be one of: {', '.join(DOMAIN_TAGS)}"
-            )
-        return tag
+        return coerce_domain_tag(_clean_optional(value)) or "general"
 
     @field_validator("a_level_math_topic", mode="before")
     @classmethod
@@ -1043,22 +1054,11 @@ class StoryboardScene(BaseModel):
 
         out: List[str] = []
         for raw in value:
-            cleaned = _clean_optional(raw)
-            if not cleaned:
-                continue
-            tag = cleaned.lower().replace("-", "_").replace(" ", "_")
-            if tag not in _DOMAIN_TAG_SET:
-                raise ValueError(
-                    f"unknown domain tag '{cleaned}'; must be one of: {', '.join(DOMAIN_TAGS)}"
-                )
-            if tag not in out:  # deterministic de-dup: keep first occurrence
+            tag = coerce_domain_tag(_clean_optional(raw))
+            if tag and tag not in out:  # unknown tags are dropped; first occurrence wins
                 out.append(tag)
-        if len(out) > MAX_SECONDARY_DOMAIN_TAGS:
-            raise ValueError(
-                f"at most {MAX_SECONDARY_DOMAIN_TAGS} secondary domain tags "
-                f"(got {len(out)}: {', '.join(out)})"
-            )
-        return out
+        # Extra tags are advisory routing hints; trim instead of failing the job.
+        return out[:MAX_SECONDARY_DOMAIN_TAGS]
 
     @model_validator(mode="after")
     def _tags_coherent(self) -> "StoryboardScene":

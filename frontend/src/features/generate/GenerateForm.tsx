@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { GenerateRequest } from "../../api/types";
 import {
-  CURRICULUM_PROFILES, DEFAULT_DURATION, DEFAULT_MODEL, DURATION_OPTIONS, EXPLANATION_MODES,
+  CURRICULUM_PROFILES, DEFAULT_CODER_MODEL, DEFAULT_DURATION, DEFAULT_MODEL, DEFAULT_STORY_MODEL,
+  DURATION_OPTIONS, EXPLANATION_MODES, HYBRID_MODEL_OPTIONS,
   LANGUAGE_VOICES, LANGUAGES, MAX_TOPIC_CHARS, MODEL_OPTIONS, PRESET_TOPICS, TTS_PROVIDERS,
   VOICE_LANGUAGES, VOICES, describe, type Option,
 } from "../../config/options";
@@ -9,6 +10,8 @@ import {
 export interface FormValues {
   topic: string;
   model: string;
+  storyModel: string;
+  coderModel: string;
   duration: string;
   explanationMode: string;
   curriculum: string;
@@ -30,7 +33,8 @@ export function curriculumNote(profile: string): string {
 }
 
 export const DEFAULT_VALUES: FormValues = {
-  topic: "", model: DEFAULT_MODEL, duration: DEFAULT_DURATION, explanationMode: "general",
+  topic: "", model: DEFAULT_MODEL, storyModel: DEFAULT_STORY_MODEL,
+  coderModel: DEFAULT_CODER_MODEL, duration: DEFAULT_DURATION, explanationMode: "general",
   curriculum: "general", language: "en", enableTts: true, ttsProvider: "edge",
   voice: LANGUAGE_VOICES.en, rate: 0,
   // Cache bypass is the default so a new lesson reflects the latest code.
@@ -38,8 +42,9 @@ export const DEFAULT_VALUES: FormValues = {
 };
 
 export function toRequest(v: FormValues): GenerateRequest {
+  const hybrid = v.model === "hybrid" ? { story_model: v.storyModel, coder_model: v.coderModel } : {};
   return {
-    topic: v.topic.trim(), llm_provider: v.model, enable_tts: v.enableTts, tts_provider: v.ttsProvider,
+    topic: v.topic.trim(), llm_provider: v.model, ...hybrid, enable_tts: v.enableTts, tts_provider: v.ttsProvider,
     tts_voice: v.voice, language: v.language, tts_rate: `${v.rate >= 0 ? "+" : ""}${v.rate}%`,
     bypass_cache: v.bypassCache, bypass_scene_cache: v.bypassSceneCache,
     target_duration: parseInt(v.duration, 10), explanation_mode: v.explanationMode,
@@ -104,6 +109,14 @@ export function GenerateForm({ values: v, onChange, onSubmit, busy }: Props) {
       <div className="grid-2">
         <Select id="llm-select" label="AI Model Strategy" value={v.model} options={MODEL_OPTIONS}
           onChange={(model) => set({ model })} help={describe(MODEL_OPTIONS, v.model)} />
+        {v.model === "hybrid" ? (
+          <>
+            <Select id="story-model-select" label="Story model (script + storyboard)" value={v.storyModel}
+              options={HYBRID_MODEL_OPTIONS} onChange={(storyModel) => set({ storyModel })} />
+            <Select id="coder-model-select" label="Manim coding model" value={v.coderModel}
+              options={HYBRID_MODEL_OPTIONS} onChange={(coderModel) => set({ coderModel })} />
+          </>
+        ) : null}
         <Select id="duration-select" label="Target Duration" value={v.duration} options={DURATION_OPTIONS}
           onChange={(duration) => set({ duration })} />
         <Select id="explanation-mode-select" label="Explanation Mode" value={v.explanationMode}

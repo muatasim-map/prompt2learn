@@ -4,7 +4,7 @@ Prompt2Learn (P2L.ai) turns a lesson question into an original, narrated animate
 
 - **Backend** (`backend/`): Python 3.10+, Flask, Manim Community Edition, FFmpeg.
 - **Frontend** (`frontend/`): React + TypeScript + Vite, served by Flask after `npm run build`.
-- **Models:** Gemini, GPT (Terra, Sol, Luna) and DeepSeek, chosen per lesson.
+- **Models:** Gemini 3.5 Flash Lite (medium or high thinking), GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna, or a hybrid of a story model and a coder model.
 
 ## Defaults
 
@@ -12,7 +12,7 @@ The Studio and the API open on the same settings, so a new lesson starts the sam
 
 | Setting | Default |
 |---|---|
-| Model | Gemini 3.5 Flash Lite |
+| Model | Gemini 3.5 Flash Lite Medium |
 | Video length | 2 minutes |
 | Script and scene caches | bypassed (a new lesson reflects the latest code) |
 

@@ -45,33 +45,24 @@ def _fast_policy(monkeypatch, attempts=3):
 # --- selection record ------------------------------------------------------ #
 
 def test_explicit_selection_is_strict_and_uniform(gemini_env):
-    sel = resolve_model_selection("gemini-3.6-flash")
+    sel = resolve_model_selection("flash-lite-medium")
     assert sel.strict is True
     assert sel.provider == "gemini"
-    assert sel.model == "gemini-3.6-flash"
+    assert sel.model == "gemini-3.5-flash-lite"
     for role in ("script", "storyboard", "animation", "repair"):
-        assert sel.model_for(role) == "gemini-3.6-flash", role
+        assert sel.model_for(role) == "gemini-3.5-flash-lite", role
     audit = sel.audit()
     assert audit["fallback_enabled"] is False
     assert audit["fallback_model"] is None
-
-
-def test_auto_selection_is_not_strict(gemini_env):
-    assert resolve_model_selection("auto").strict is False
-
-
-def test_fallback_is_opt_in_only(gemini_env, monkeypatch):
-    monkeypatch.setenv("LLM_ALLOW_FALLBACK", "true")
-    assert resolve_model_selection("gemini-3.6-flash").strict is False
 
 
 # --- strict runtime behaviour --------------------------------------------- #
 
 def test_strict_never_falls_back_even_when_fallback_configured(gemini_env, monkeypatch):
     from p2l.llm.config import ModelRoles
-    roles = ModelRoles(provider="gemini", script="gemini-3.6-flash",
-                       animation="gemini-3.6-flash", repair="gemini-3.6-flash",
-                       fallback="gemini-2.5-flash", storyboard="gemini-3.6-flash")
+    roles = ModelRoles(provider="gemini", script="gemini-3.5-flash-lite",
+                       animation="gemini-3.5-flash-lite", repair="gemini-3.5-flash-lite",
+                       fallback="gemini-2.5-flash", storyboard="gemini-3.5-flash-lite")
     svc = LLMService(roles, _fast_policy(monkeypatch), strict=True)
 
     tried = []
@@ -84,7 +75,7 @@ def test_strict_never_falls_back_even_when_fallback_configured(gemini_env, monke
     with pytest.raises(LLMError) as exc:
         svc.generate("animation", "sys", "p", "gemini")
 
-    assert set(tried) == {"gemini-3.6-flash"}       # only the selected model
+    assert set(tried) == {"gemini-3.5-flash-lite"}       # only the selected model
     assert "gemini-2.5-flash" not in tried          # never downgraded
     assert exc.value.category == CAT_RATE_LIMIT
     assert "strict mode" in str(exc.value)
@@ -92,9 +83,9 @@ def test_strict_never_falls_back_even_when_fallback_configured(gemini_env, monke
 
 def test_strict_retries_same_model_with_visible_attempts(gemini_env, monkeypatch):
     from p2l.llm.config import ModelRoles
-    roles = ModelRoles(provider="gemini", script="gemini-3.6-flash",
-                       animation="gemini-3.6-flash", repair="gemini-3.6-flash",
-                       fallback=None, storyboard="gemini-3.6-flash")
+    roles = ModelRoles(provider="gemini", script="gemini-3.5-flash-lite",
+                       animation="gemini-3.5-flash-lite", repair="gemini-3.5-flash-lite",
+                       fallback=None, storyboard="gemini-3.5-flash-lite")
     events = []
     svc = LLMService(roles, _fast_policy(monkeypatch, attempts=3),
                      status=events.append, strict=True)
@@ -110,7 +101,7 @@ def test_strict_retries_same_model_with_visible_attempts(gemini_env, monkeypatch
     svc._raw_gemini_call = fake
     res = svc.generate("script", "sys", "p", "gemini")
 
-    assert res.model == "gemini-3.6-flash"
+    assert res.model == "gemini-3.5-flash-lite"
     assert res.used_fallback is False
     assert calls["n"] == 3
     # attempt number and backoff wait are surfaced for the progress log
@@ -156,13 +147,13 @@ def test_storyboard_uses_flat_gemini_compatible_schema(gemini_env):
 def test_storyboard_pass_uses_selected_model(gemini_env):
     """The storyboard request must go out on the exact selected model."""
     import json
-    sel = resolve_model_selection("gemini-3.6-flash")
+    sel = resolve_model_selection("flash-lite-medium")
     seen = {}
 
     class FakeResult:
         def __init__(self, text):
             self.text = text
-            self.model = "gemini-3.6-flash"
+            self.model = "gemini-3.5-flash-lite"
 
     class FakeService:
         roles = sel.roles
@@ -186,7 +177,7 @@ def test_storyboard_pass_uses_selected_model(gemini_env):
     board = sb_mod.generate_storyboard(FakeService(), "topic", scenes, "gemini", 30, "style")
 
     assert seen["role"] == "storyboard"
-    assert seen["model"] == "gemini-3.6-flash"
+    assert seen["model"] == "gemini-3.5-flash-lite"
     assert len(board.scenes) == 3
 
 
@@ -231,9 +222,9 @@ def test_daily_quota_message_is_actionable():
 def test_daily_quota_fails_fast_without_burning_retries(gemini_env, monkeypatch):
     """A per-day cap cannot clear by waiting, so it must not stall the job."""
     from p2l.llm.config import ModelRoles
-    roles = ModelRoles(provider="gemini", script="gemini-3.6-flash",
-                       animation="gemini-3.6-flash", repair="gemini-3.6-flash",
-                       fallback=None, storyboard="gemini-3.6-flash")
+    roles = ModelRoles(provider="gemini", script="gemini-3.5-flash-lite",
+                       animation="gemini-3.5-flash-lite", repair="gemini-3.5-flash-lite",
+                       fallback=None, storyboard="gemini-3.5-flash-lite")
     svc = LLMService(roles, _fast_policy(monkeypatch, attempts=4), strict=True)
 
     calls = {"n": 0}

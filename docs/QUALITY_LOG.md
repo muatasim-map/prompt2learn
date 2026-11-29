@@ -12,7 +12,10 @@ Topics: "Why do planes fly" and "Why is the Sun so important for life on Earth?"
 | Terra one-shot (tool loop failing) | 12 | $0.24 | 123 s | Recognisable subjects; 1 timeout repair |
 | Terra with tool loop | 10 | $0.49 | 95 s | Best looking; 4 scenes flagged |
 | Flash Lite, new prompts | 13 | $0.083 | 128 s | Length fixed; text defects remain (below) |
-| GemTerra (Gemini plans, Terra builds all) | 14 | $0.71 | 121 s | All scenes routed to Terra |
+| GemTerra (Gemini plans, Terra builds all) | 14 | $0.71 | 121 s | All scenes routed to Terra (route since removed) |
+| Flash Lite medium, honeycomb (old app) | 13 | $0.074 | 126 s | 7 of 13 scenes ran out of tool rounds |
+| Flash Lite medium, planes (old app) | 15 | $0.105 | 128 s | 12 of 15 ran out of rounds; blank scene 5 |
+| Flash Lite medium, planes (new app) | 12 | $0.082 | 131 s | 10 of 12 ran out of rounds; narration 9% over target |
 
 ## Fixed
 
@@ -26,6 +29,11 @@ Topics: "Why do planes fly" and "Why is the Sun so important for life on Earth?"
 | Labels dimmed to 0.3–0.5 opacity (unreadable) | Prompt: dim shapes only, never labels below 0.75; enforcer raises small-text opacity set at creation. |
 | Storyboard colour names differed from the rendered colours | Storyboard uses palette role names; prompt translates Manim names. |
 | Labels on lines/arrows, rays through objects, cut-off or lopsided frames, white-out | New layout rules in the scene prompt. Improved in the last run but not eliminated. |
+| Clean scenes spent 4-5 of 5 tool rounds on dry_run, check_layout, check_timing, submit in turn | `dry_run` now returns compile, layout and timing in one report; one clean report is enough to submit (`authoring/scene_tools.py`). |
+| Invented colour names (`ORANGE_D`, `CYAN`, `AMBER`) failed the compile | Snapped to the nearest palette colour (`authoring/style_enforcer.py`). |
+| Out-of-rounds scenes shipped the last compiled code even if an earlier one was cleaner | The compiled version with the fewest layout issues is used. |
+| Gemini free-tier 429 (15 requests/min) dropped a scene to unchecked one-shot | Tool-loop retries wait for the server's `retryDelay` (`llm/llm_tools.py`). |
+| Near-static or edge-clipped scenes shipped unrepaired (advisory repairs are off) | `no_meaningful_change` and `content_near_edge_possible_clipping` now get the one bounded visual repair (`rendering/scene_render_policy.py`). |
 | Edge TTS hang stalled a whole job | 45 s timeout and voice fallback (`media/tts_generator.py`). |
 | Studio stopped polling after the first request | Arrow-wrapped timers in `frontend/src/api/poller.ts`, with tests. |
 
@@ -38,7 +46,6 @@ Topics: "Why do planes fly" and "Why is the Sun so important for life on Earth?"
 | Large solid white fill (cloud shape) | Flash Lite run, scene 10 | Snap large white fills to a deep palette colour | small |
 | Overlapping or clipped labels | Flash Lite run, scenes 5, 12, 13 ("Outgoing Infrared Radi…") | Add "label crosses a line or arrow" and "cut off at the edge" checks to `check_layout` | medium |
 | Flash Lite uses all 5 rounds and ships its last compile | 12 of 13 scenes | Raise the round limit to 6, or relax the gate after round 4 | small |
-| GemTerra routes nearly every object lesson to Terra | all GemTerra runs | Loosen the `must_show` threshold, or accept the behaviour | small |
 | Long still stretches inside scenes | Terra run, scenes 1, 5, 7, 10 | Flag in `check_timing` | medium |
 | Rays or arrows through the object they should stop at | all routes, less often now | A vision-model frame review | large (cost per job) |
 | Repair after a compile failure is one-shot | n/a (failures are rare) | Use the tool loop for repair | medium |

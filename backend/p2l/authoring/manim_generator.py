@@ -236,8 +236,7 @@ def generate_manim_code(
     """Generate validated Manim code for one scene, directed by the storyboard.
 
     ``tool_max_rounds`` shortens the tool budget; ``tool_only`` skips the
-    one-shot fallback when the loop fails so a caller can hand the scene to a
-    stronger model instead (GemTerra's Gemini tier).
+    one-shot fallback when the loop fails so a caller can handle the failure itself.
 
     With ``tool_workdir`` (a directory holding visual_primitives.py) and a
     provider that supports it, the model first gets the scene tools

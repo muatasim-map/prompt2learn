@@ -82,15 +82,21 @@ def test_existing_stored_storyboard_still_parses():
 
 # --- schema: rejection and de-duplication ----------------------------------- #
 
-@pytest.mark.parametrize("bad", ["chemistry", "biology", "maths", "physics", "3d"])
-def test_unknown_tag_is_rejected(bad):
-    with pytest.raises((ValidationError, S.ScriptValidationError)):
-        _scene(primary_domain_tag=bad)
+@pytest.mark.parametrize("bad", ["chemistry", "biology", "maths", "physics",
+                                 "3d", "engineering_physics"])
+def test_unknown_primary_tag_falls_back_to_general(bad):
+    """One invented hint must not fail the whole storyboard (job bfd27235)."""
+    assert _scene(primary_domain_tag=bad).primary_domain_tag == "general"
 
 
-def test_unknown_secondary_tag_is_rejected():
-    with pytest.raises((ValidationError, S.ScriptValidationError)):
-        _scene(primary_domain_tag="calculus", secondary_domain_tags=["astrology"])
+def test_near_miss_tag_maps_to_the_closest_known_tag():
+    assert _scene(primary_domain_tag="quantum").primary_domain_tag == "quantum_nuclear"
+
+
+def test_unknown_secondary_tag_is_dropped():
+    s = _scene(primary_domain_tag="calculus",
+               secondary_domain_tags=["astrology", "engineering_physics", "algebra"])
+    assert s.secondary_domain_tags == ["algebra"]
 
 
 def test_duplicate_secondaries_are_deduplicated():
@@ -111,10 +117,10 @@ def test_general_is_never_a_secondary():
     assert s.domain_tags() == ["optics"]
 
 
-def test_too_many_secondary_tags_rejected():
-    with pytest.raises((ValidationError, S.ScriptValidationError)):
-        _scene(primary_domain_tag="mechanics",
+def test_too_many_secondary_tags_are_trimmed():
+    s = _scene(primary_domain_tag="mechanics",
                secondary_domain_tags=["waves", "optics", "thermal", "algebra"])
+    assert s.domain_tags() == ["mechanics", "waves", "optics", "thermal"]
 
 
 def test_max_total_tags_allowed():

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { GenerateForm, DEFAULT_VALUES, toRequest, type FormValues } from "./features/generate/GenerateForm";
+import { RecentLessons } from "./features/history/RecentLessons";
 import { ProgressPanel } from "./features/progress/ProgressPanel";
 import { ReviewEditor } from "./features/review/ReviewEditor";
 import { wordsPerSecond } from "./features/review/scenes";
@@ -51,6 +52,8 @@ export default function App() {
         </section>
 
         <GenerateForm values={form} onChange={setForm} busy={busy} onSubmit={() => generate(toRequest(form))} />
+
+        {state.phase !== "running" && state.phase !== "review" ? <RecentLessons refreshKey={state.phase} /> : null}
 
         {state.error ? (
           <section id="generation-error" className="glass-card error" role="alert">

@@ -23,20 +23,22 @@ topic ──► 1 SCRIPT ──► review (user edits) ──► 2 NARRATION + S
 
 Scenes build two at a time. A scene that finished first passes its measured final frame to the next scene as continuity context.
 
-## Model routes (`llm/config.py`)
+## Model choices (`llm/config.py`)
 
-The user picks one route per lesson. **Gemini 3.5 Flash Lite is the default** and runs every stage.
+The user picks one model per lesson. **Gemini 3.5 Flash Lite Medium is the default** and runs every stage.
 
-| Route | Script + storyboard | Scene code and repair |
-|---|---|---|
-| Gemini 3.5 Flash Lite (default) | Flash Lite | Flash Lite |
-| DeepGem | Flash Lite | DeepSeek (high reasoning) |
-| GemTerra | Flash Lite | Flash Lite for text-light scenes; Terra (low) for object-heavy scenes |
-| TerraGem / SolGem | Gemini | Terra low / Sol low |
-| SolTerra / TerraSol | Sol / Terra | Terra / Sol (all low) |
-| Terra, Sol, Luna, DeepSeek | one model for every stage | same |
+| Choice | Runs every stage on |
+|---|---|
+| Gemini 3.5 Flash Lite Medium (default) | Flash Lite, medium thinking |
+| Gemini 3.5 Flash Lite High | Flash Lite, high thinking |
+| GPT-6.2 Sol Low | Sol, low reasoning |
+| GPT-6.1 Terra Low | Terra, low reasoning |
+| GPT-6 Luna Low / Medium | Luna, low or medium reasoning |
+| Hybrid | story model: script + storyboard; coder model: scene code and repair |
 
-**GemTerra routing** is decided per scene: the scene goes to Terra if its storyboard tag is not `low`, it is 2.5D or 3D, it lists 3 or more `must_show` objects, or it mentions a graph, formula or number line. A missing or unclear tag counts as heavy. Rules can only send a scene up, never down. If the Gemini tier fails to submit checked code, or a compile fails once, the scene is handed to Terra (`tier_handover` log event). Object-heavy lessons therefore route almost everything to Terra.
+**Hybrid** takes two picks from Flash Lite, Terra, Sol and Luna (16 pairs, the same model twice is allowed). The level is fixed per model: Flash Lite medium, the GPT models low. The API takes `llm_provider: "hybrid"` with `story_model` and `coder_model`, and stores the pair as `hybrid:<story>+<coder>`. Every scene uses the coder; there is no per-scene routing and no model handover. Any other value (`gemterra`, `deepgem`, `luna-high`, ...) is rejected with HTTP 400.
+
+Gemini thinking is set with `ThinkingConfig(thinking_level=...)` in `llm_service.py` and in the tool loop; OpenAI uses `reasoning_effort`.
 
 ## The scene tool loop
 

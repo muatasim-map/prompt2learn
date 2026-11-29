@@ -178,10 +178,22 @@ def test_diversity_repair_cannot_replace_complete_storyboard_with_partial_output
 
 def test_generate_storyboard_rejects_unrepaired_scene_count_mismatch():
     incomplete = _diverse_storyboard(4)
-    service = _FakeService([json.dumps(incomplete), json.dumps(incomplete)])
+    service = _FakeService([json.dumps(incomplete)] * 3)  # first pass + two repairs
 
     with pytest.raises(ScriptValidationError, match="one entry per script scene"):
         generate_storyboard(service, "topic", _scenes(6), "gemini", 60, "style")
+
+
+def test_incomplete_storyboard_gets_a_second_repair():
+    """Job bfd27235: the model returned 1 of 20 scenes; the first repair was unusable."""
+    one_scene = _diverse_storyboard(1)
+    complete = _diverse_storyboard(6)
+    service = _FakeService([json.dumps(one_scene), "not json", json.dumps(complete)])
+
+    sb = generate_storyboard(service, "topic", _scenes(6), "gemini", 60, "style")
+
+    assert [scene.index for scene in sb.scenes] == [1, 2, 3, 4, 5, 6]
+    assert len(service.roles_called) == 3
 
 
 def test_decorative_true_3d_is_downgraded_to_layered_2_5d():

@@ -12,6 +12,8 @@ export interface Scene {
 export interface GenerateRequest {
   topic: string;
   llm_provider: string;
+  story_model?: string; // hybrid only
+  coder_model?: string; // hybrid only
   enable_tts: boolean;
   tts_provider: string;
   tts_voice: string;
@@ -22,6 +24,18 @@ export interface GenerateRequest {
   target_duration: number;
   explanation_mode: string;
   curriculum_profile: string;
+}
+
+export interface JobSummary {
+  job_id: string;
+  topic?: string | null;
+  status?: string | null;
+  created_at?: string | null;
+  model?: string | null;
+  cost_usd?: number | null;
+  duration_seconds?: number | null;
+  scene_count?: number | null;
+  video_url?: string | null;
 }
 
 export interface GenerateResponse {

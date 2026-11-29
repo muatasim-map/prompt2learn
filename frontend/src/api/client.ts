@@ -1,6 +1,6 @@
 // Typed calls to the Flask API. Every error surfaces the server's own `error`
 // field so the real reason (stale build, bad config) reaches the user.
-import type { GenerateRequest, GenerateResponse, ProgressResponse, Scene } from "./types";
+import type { GenerateRequest, GenerateResponse, JobSummary, ProgressResponse, Scene } from "./types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -24,6 +24,7 @@ const post = <T>(url: string, payload: unknown) =>
   });
 
 export const api = {
+  jobs: (limit = 20) => request<{ jobs: JobSummary[] }>(`/api/jobs?limit=${limit}`),
   generate: (payload: GenerateRequest) => post<GenerateResponse>("/api/generate", payload),
   continueJob: (jobId: string, scenes: Scene[]) =>
     post<GenerateResponse>("/api/generate/continue", { job_id: jobId, video_data: scenes }),

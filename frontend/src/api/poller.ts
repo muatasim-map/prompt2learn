@@ -30,11 +30,14 @@ export function startPoller(
     set: ((fn: () => void, ms?: number) => setTimeout(fn, ms)) as typeof setTimeout,
     clear: ((id?: ReturnType<typeof setTimeout>) => clearTimeout(id)) as typeof clearTimeout,
   },
+  // A resumed poll (after approving the script) passes the seq it already
+  // showed, so the server does not replay the whole backlog into the log.
+  startSeq = 0,
 ): Poller {
   let stopped = false;
   let inFlight = false;
   let failures = 0;
-  let lastSeq = 0; // highest message seq rendered (sent as ?since=)
+  let lastSeq = startSeq; // highest message seq rendered (sent as ?since=)
   let lastAppliedSeq = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
 

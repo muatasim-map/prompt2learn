@@ -8,28 +8,28 @@ export interface Option {
 }
 
 export const MODEL_OPTIONS: Option[] = [
-  { value: "deepgem", label: "DeepGem",
-    description: "DeepGem: Gemini 3.5 Flash-Lite directs the storyboard; DeepSeek V4.1 Flash 1017 uses high reasoning for animation." },
-  { value: "deepseek-flash-high", label: "DeepSeek V4.1 Flash 1017 High",
-    description: "DeepSeek V4.1 Flash 1017 with high reasoning." },
-  { value: "terra-low", label: "GPT-6.1 Terra Low", description: "GPT-6.1 Terra with low reasoning." },
-  { value: "terra-medium", label: "GPT-6.1 Terra Medium", description: "GPT-6.1 Terra with medium reasoning." },
-  { value: "sol-low", label: "GPT-6.2 Sol Low", description: "GPT-6.2 Sol with low reasoning." },
-  { value: "luna-high", label: "GPT-6 Luna High", description: "GPT-6 Luna with high reasoning." },
-  { value: "terragem", label: "TerraGem",
-    description: "Gemini plans the lesson; Terra Low creates and repairs the animations." },
-  { value: "solgem", label: "SolGem",
-    description: "Gemini plans the lesson; Sol Low creates and repairs the animations." },
-  { value: "gemterra", label: "GemTerra",
-    description: "Gemini 3.5 Flash-Lite writes the script and storyboard and the simple scenes; Terra Low builds the object-heavy scenes and takes over any scene Gemini cannot finish." },
-  { value: "solterra", label: "SolTerra",
-    description: "Sol Low writes the script and storyboard; Terra Low creates and repairs the animations." },
-  { value: "terrasol", label: "TerraSol",
-    description: "Terra Low writes the script and storyboard; Sol Low creates and repairs the animations." },
-  { value: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite (Default)",
-    description: "Fastest Gemini option. Uses Flash-Lite for every generation stage." },
+  { value: "flash-lite-medium", label: "Gemini 3.5 Flash Lite Medium (Default)",
+    description: "Fast and cheap. Gemini 3.5 Flash Lite with medium thinking runs every stage." },
+  { value: "flash-lite-high", label: "Gemini 3.5 Flash Lite High",
+    description: "Gemini 3.5 Flash Lite with high thinking on every stage. Slower than medium." },
+  { value: "sol-low", label: "GPT-6.2 Sol Low", description: "GPT-6.2 Sol with low reasoning runs every stage." },
+  { value: "terra-low", label: "GPT-6.1 Terra Low", description: "GPT-6.1 Terra with low reasoning runs every stage." },
+  { value: "luna-low", label: "GPT-6 Luna Low", description: "GPT-6 Luna with low reasoning runs every stage." },
+  { value: "luna-medium", label: "GPT-6 Luna Medium", description: "GPT-6 Luna with medium reasoning runs every stage." },
+  { value: "hybrid", label: "Hybrid (choose story + coder)",
+    description: "One model writes the script and storyboard; another writes the Manim scene code." },
 ];
-export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_MODEL = "flash-lite-medium";
+
+// Hybrid picks. The thinking level is fixed per model: Flash Lite medium, the GPT models low.
+export const HYBRID_MODEL_OPTIONS: Option[] = [
+  { value: "flash-lite", label: "Gemini 3.5 Flash Lite (medium)" },
+  { value: "terra", label: "GPT-6.1 Terra (low)" },
+  { value: "sol", label: "GPT-6.2 Sol (low)" },
+  { value: "luna", label: "GPT-6 Luna (low)" },
+];
+export const DEFAULT_STORY_MODEL = "flash-lite";
+export const DEFAULT_CODER_MODEL = "terra";
 
 export const DURATION_OPTIONS: Option[] = [
   { value: "30", label: "30 Seconds (Quick Overview)" },

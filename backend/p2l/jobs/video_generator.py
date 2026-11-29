@@ -60,16 +60,11 @@ from p2l.llm.config import (
     claude_api_key,
     deepseek_api_key,
     deepseek_base_url,
-    deepgem_storyboard_roles,
-    GEMTERRA_FAST_TOOL_ROUNDS,
-    GEMTERRA_UI_VALUE,
     get_retry_policy,
     get_visual_config,
-    hybrid_scene_roles,
     openai_api_key,
     resolve_model_roles,
     resolve_model_selection,
-    route_hybrid_scenes,
     validate_animation_model,
 )
 from p2l.rendering.ffmpeg_utils import FFmpegError, validate_output
@@ -411,9 +406,10 @@ def generate_script_workflow(
                              strict=selection.strict)
         client = build_provider_client(provider)
 
-        if getattr(selection, "ui_value", "") in ("terragem", "solgem"):
-            roles = deepgem_storyboard_roles()
-            provider = "gemini"
+        if selection.is_split:
+            # Hybrid: the story model writes the script on its own service.
+            roles = selection.story_roles
+            provider = roles.provider
             service = LLMService(roles, policy=get_retry_policy(), status=status_sink, strict=True)
             client = build_provider_client(provider)
 
@@ -816,14 +812,8 @@ def _generate_and_compile(
     explanation_mode="general", curriculum_profile="general",
     language="en",
     compile_scheduler: Optional[RenderScheduler] = None,
-    handover=None,
 ):
     """Generate Manim code (storyboard-directed) and run the compile-fix REPL.
-
-    ``handover`` is an optional ``(service, provider, client)`` for a stronger
-    model (GemTerra: Terra). The first tier gets a short tool budget and no
-    one-shot fallback; if it fails to submit, or a compile attempt fails once,
-    the scene continues on the handover model.
 
     Returns ``(video_path or None, code, class_name, failure_info or None)``.
     """
@@ -861,7 +851,7 @@ def _generate_and_compile(
                    f"prompt~{routing['prompt_tokens_estimate']} tokens"),
     )
 
-    def _generate(svc, prov, cli, first_tier):
+    def _generate(svc, prov, cli):
         return manim_generator.generate_manim_code(
             service=svc, text=scene.get("text", ""), animation=scene.get("animation", ""),
             index=index, provider=prov, client=cli, previous_context=previous_context,
@@ -874,24 +864,9 @@ def _generate_and_compile(
             curriculum_profile=curriculum_profile,
             language=language,
             tool_workdir=str(ws.scene_code(index).parent),
-            tool_max_rounds=GEMTERRA_FAST_TOOL_ROUNDS if first_tier else None,
-            tool_only=first_tier,
         )
 
-    manim_res = _generate(service, provider, client, bool(handover))
-    if handover and not (manim_res and manim_res.get("content") and manim_res.get("tools_checked")):
-        reason = (manim_res or {}).get("error_message") or "tool loop did not submit checked code"
-        service, provider, client = handover
-        handover = None
-        anim_model = getattr(getattr(service, "roles", None), "animation", None) or provider
-        _write_job_log(job_id, "tier_handover", {"scene": index, "stage": "generation",
-                                                 "reason": str(reason)[:200], "to": anim_model})
-        update_job_status(
-            job_id, meta={"scene": index, "handover_model": anim_model},
-            message=(f"[INFO] [HANDOVER] Scene {index}/{total}: first tier did not finish "
-                     f"({str(reason)[:80]}); continuing on {anim_model}"),
-        )
-        manim_res = _generate(service, provider, client, False)
+    manim_res = _generate(service, provider, client)
     if manim_res and manim_res.get("tool_loop"):
         loop = manim_res["tool_loop"]
         _write_job_log(job_id, "tool_loop", {"scene": index, **{k: v for k, v in loop.items()}})
@@ -1154,17 +1129,6 @@ def _generate_and_compile(
             update_job_status(
                 job_id, message=f"[WARN] [REPL] Scene {index}/{total}: Attempt {iteration + 1} failed ({err_short})"
             )
-            if handover:
-                service, provider, client = handover
-                handover = None
-                anim_model = getattr(getattr(service, "roles", None), "animation", None) or provider
-                _write_job_log(job_id, "tier_handover", {"scene": index, "stage": "compile",
-                                                         "reason": err_short, "to": anim_model})
-                update_job_status(
-                    job_id, meta={"scene": index, "handover_model": anim_model},
-                    message=(f"[INFO] [HANDOVER] Scene {index}/{total}: compile failed on the "
-                             f"first tier; repairing with {anim_model}"),
-                )
             repair_error = compile_error
             if is_timeout:
                 repair_error = f"{compile_error}\n\n{_TIMEOUT_REPAIR_DIRECTIVE}"
@@ -1337,7 +1301,6 @@ def _render_scene(
     escalation_service=None,
     compile_scheduler: Optional[RenderScheduler] = None,
     reuse_job_artifact: bool = False,
-    handover=None,
 ):
     """Generate + compile one scene (storyboard-directed) with QA + one visual repair.
 
@@ -1415,7 +1378,6 @@ def _render_scene(
         curriculum_profile=curriculum_profile,
         language=language,
         compile_scheduler=compile_scheduler,
-        handover=handover,
     )
     if not (video_path and os.path.exists(video_path)):
         if failure_info:
@@ -1458,11 +1420,8 @@ def _render_scene(
                 message=(f"Scene {index}/{total} — {why}; regenerating with more "
                          f"visual quality (repair {attempt + 1}/{vcfg.visual_repair_attempts})"),
             )
-            rp_provider, rp_client = (
-                (handover[1], handover[2]) if (handover and escalation_service) else (provider, client)
-            )
             rp_video, rp_code, rp_cls, rp_failure = _generate_and_compile(
-                ws, repair_generation_service, rp_provider, rp_client, index, total,
+                ws, repair_generation_service, provider, client, index, total,
                 job_id, scene, audio_duration,
                 previous_context, storyboard_entry, global_style, ledger_summary,
                 regen_feedback=feedback,
@@ -1594,16 +1553,15 @@ def generate_rendering_workflow(job_id):
                 ),
             )
 
-        # DeepGem deliberately crosses providers: Gemini owns the structured
-        # visual storyboard, while DeepSeek owns scene code. Keep this service
-        # separate so the selected scene provider and client never leak into
-        # the storyboard request.
+        # A hybrid crosses providers: the story model owns the storyboard while
+        # the coder model owns scene code. Keep the services separate so the
+        # coder's provider and client never leak into the storyboard request.
         storyboard_service = service
         storyboard_provider = provider
         storyboard_client = client
         storyboard_roles = roles
-        if getattr(selection, "ui_value", "") in ("deepgem", "terragem", "solgem"):
-            storyboard_roles = deepgem_storyboard_roles()
+        if selection.is_split:
+            storyboard_roles = selection.story_roles
             storyboard_service = LLMService(
                 storyboard_roles,
                 policy=get_retry_policy(),
@@ -1902,63 +1860,6 @@ def generate_rendering_workflow(job_id):
 
         ledger.save(ws.visual_ledger_file())
 
-        # Hybrid Mode makes one deterministic routing decision per storyboard
-        # scene. Services are built once per tier before the worker pool starts,
-        # so scene workers do not race to create clients or silently drift onto
-        # different policies. Explicit single-model selections never enter this
-        # branch and retain their existing strict semantics.
-        hybrid_services = {}
-        tier_clients = {}
-        if selection.is_hybrid:
-            routes = route_hybrid_scenes([plan["sb_entry"] for plan in scene_plans], selection=selection)
-            for plan, route in zip(scene_plans, routes):
-                plan["hybrid_route"] = route
-                if route.tier not in hybrid_services:
-                    hybrid_services[route.tier] = LLMService(
-                        hybrid_scene_roles(route, selection=selection),
-                        policy=get_retry_policy(),
-                        status=status_sink,
-                        strict=False,
-                    )
-                    tier_provider = hybrid_services[route.tier].roles.provider
-                    tier_clients[route.tier] = (
-                        tier_provider,
-                        client if tier_provider == provider else build_provider_client(tier_provider),
-                    )
-                route_audit = {
-                    "scene": plan["index"],
-                    "tier": route.tier,
-                    "model": route.model,
-                    "reason": route.reason,
-                    "complexity_score": route.score,
-                    "reasoning_effort": route.reasoning_effort,
-                }
-                _write_job_log(job_id, "hybrid_scene_routing", route_audit)
-
-            visual_count = sum(
-                1 for plan in scene_plans
-                if plan["hybrid_route"].tier == "visual"
-            )
-            routing_summary = (
-                f"[INFO] [HYBRID] DeepGem routed {visual_count}/{total} scenes to "
-                "high reasoning for animation across scenes."
-                if getattr(selection, "ui_value", "") == "deepgem"
-                else f"[INFO] [HYBRID] GemTerra routed {visual_count}/{total} scenes to Terra; "
-                     f"{total - visual_count} text-light scenes start on Gemini."
-                if getattr(selection, "ui_value", "") == GEMTERRA_UI_VALUE
-                else f"[INFO] [HYBRID] Routed {visual_count}/{total} scenes to "
-                     "Gemini 3.6 visual intelligence; remaining scenes use Flash-Lite."
-            )
-            update_job_status(
-                job_id,
-                meta={
-                    "routing_mode": "hybrid",
-                    "hybrid_visual_scenes": visual_count,
-                    "hybrid_fast_scenes": total - visual_count,
-                },
-                message=routing_summary,
-            )
-
         _raise_if_cancelled(job_id)
         # --- Pass 2: build the scenes (optionally concurrently) ------------- #
         completed = {"n": 0}
@@ -1989,32 +1890,11 @@ def generate_rendering_workflow(job_id):
             """Build one scene. Pure w.r.t. shared state except status logging."""
             _raise_if_cancelled(job_id)
             idx = plan["index"]
-            route = plan.get("hybrid_route")
-            scene_service = hybrid_services[route.tier] if route else service
-            scene_provider, scene_client = (
-                tier_clients.get(route.tier, (provider, client)) if route else (provider, client)
-            )
-            scene_handover = None
-            if route and route.tier == "fast" and getattr(selection, "ui_value", "") == GEMTERRA_UI_VALUE \
-                    and "visual" in hybrid_services:
-                scene_handover = (hybrid_services["visual"], *tier_clients["visual"])
+            scene_service, scene_provider, scene_client = service, provider, client
             scene_model = scene_service.roles.animation
-            route_meta = {}
-            route_message = f"Processing scene {idx}/{total}..."
-            if route:
-                route_meta = {
-                    "hybrid_tier": route.tier,
-                    "hybrid_model": route.model,
-                    "hybrid_reason": route.reason,
-                    "hybrid_reasoning_effort": route.reasoning_effort,
-                }
-                route_message = (
-                    f"[INFO] [HYBRID] Scene {idx}/{total}: {route.tier} route -> "
-                    f"{route.model} ({route.reason})"
-                )
             update_job_status(job_id, current_step="code",
-                              meta={"scene": idx, "total_scenes": total, **route_meta},
-                              message=route_message)
+                              meta={"scene": idx, "total_scenes": total},
+                              message=f"Processing scene {idx}/{total}...")
             scene_video, _ctx, report = _render_scene(
                 ws, scene_service, scene_provider, scene_client, idx, total, plan["scene"],
                 plan["previous_context"], audio_durations.get(idx),
@@ -2024,12 +1904,6 @@ def generate_rendering_workflow(job_id):
                 explanation_mode=explanation_mode,
                 curriculum_profile=curriculum_profile,
                 language=language,
-                escalation_service=(
-                    hybrid_services.get("visual")
-                    if route and route.tier == "fast"
-                    else None
-                ),
-                handover=scene_handover,
                 compile_scheduler=render_scheduler,
                 reuse_job_artifact=bool(job.get("retry_count")) or (
                     scene_retry_index is not None and idx != scene_retry_index
@@ -2399,12 +2273,12 @@ def retry_failed_generation(job_id: str) -> bool:
     selected_provider = str(job.get("llm_provider") or "").strip().lower()
     if (
         previous_error_category == "rate_limit"
-        and (selected_provider.startswith("gemini") or selected_provider == "hybrid")
+        and "flash-lite" in selected_provider
     ):
         # A daily Gemini cap cannot clear during a retry. Keep the original
         # selection for the completed artifacts, but use the existing fast tier
         # only for the remaining recovery work so the job can finish today.
-        metadata["quota_recovery_model"] = "gemini-3.5-flash-lite"
+        metadata["quota_recovery_model"] = "flash-lite-medium"
     else:
         metadata.pop("quota_recovery_model", None)
     update_job_status(

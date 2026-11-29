@@ -109,10 +109,8 @@ def test_repair_capped_at_configured_attempts(monkeypatch, ws):
 
 @pytest.mark.parametrize("flag", [
     "long_static_run",
-    "no_meaningful_change",
     "text_below_minimum_size",
     "too_many_text_mobjects",
-    "content_near_edge_possible_clipping",
 ])
 def test_advisory_visual_flag_does_not_trigger_repair_by_default(monkeypatch, ws, flag):
     counters = _install_fakes(monkeypatch, qa_blank_sequence=[False])

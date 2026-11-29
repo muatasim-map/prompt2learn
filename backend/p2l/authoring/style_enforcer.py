@@ -63,7 +63,32 @@ def nearest_palette_color(hex_code: str) -> str:
     return min(_CANDIDATES, key=lambda c: _distance(rgb, c[1]))[0]
 
 
-@lru_cache(maxsize=1)
+_INVENTED_COLORS = {
+    "CYAN": "#00FFFF", "AMBER": "#FFBF00", "MAGENTA": "#FF00FF", "LIME": "#BFFF00",
+}
+_SHADE_RE = re.compile(r"^([A-Z]+)_[A-F]$")
+
+
+def _with_invented_colors(names: Dict[str, str]) -> Dict[str, str]:
+    """Add names models invent (``ORANGE_D``, ``CYAN``) so they snap instead of failing.
+
+    A shade such as ``ORANGE_D`` maps to its base colour ``ORANGE``; a few
+    common non-Manim names map to a fixed hex. Real Manim names are untouched.
+    """
+    out = dict(names)
+    for name, hex_code in _INVENTED_COLORS.items():
+        out.setdefault(name, hex_code)
+    return out
+
+
+def invented_shade_base(name: str, names: Dict[str, str]):
+    """Base colour name for an invented shade like ``ORANGE_D``, else ``None``."""
+    m = _SHADE_RE.match(name)
+    if m and name not in names and m.group(1) in names:
+        return m.group(1)
+    return None
+
+
 def _manim_color_names() -> Dict[str, str]:
     """Map every Manim built-in colour name to its hex value."""
     try:
@@ -115,8 +140,13 @@ def snap_colors(code: str) -> Tuple[str, List[Tuple[str, str]]]:
         tokens = list(tokenize.generate_tokens(io.StringIO(code).readline))
     except (tokenize.TokenError, IndentationError, SyntaxError):
         return code, []
-    names = _manim_color_names()
+    names = _with_invented_colors(_manim_color_names())
     bound = _locally_bound_names(code)
+    for tok in tokens:
+        if tok.type == tokenize.NAME:
+            base = invented_shade_base(tok.string, names)
+            if base:
+                names[tok.string] = names[base]
     lines = code.splitlines(keepends=True)
     offsets = [0]
     for line in lines:

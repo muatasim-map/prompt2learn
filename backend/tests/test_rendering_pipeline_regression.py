@@ -90,7 +90,7 @@ def test_job_workspace():
         "current_step": "script",
         "message": "Script generated",
         "enable_tts": False,
-        "llm_provider": "auto",
+        "llm_provider": "flash-lite-medium",
         "target_duration": 10,
         "video_data": [
             {
@@ -233,13 +233,11 @@ def test_valid_manim_response_reaches_compile_video(monkeypatch, no_storyboard, 
     assert scheduler_meta["timeout_count"] == 0
 
 
-def test_invalid_or_placeholder_animation_model_raises_config_error(monkeypatch):
-    """Prove that empty or placeholder GEMINI_ANIMATION_MODEL fails validation before rendering."""
-    monkeypatch.setenv("GEMINI_API_KEY", "mock-key")
-
+def test_invalid_or_placeholder_animation_model_raises_config_error():
+    """An empty or placeholder animation model fails validation before rendering."""
     for placeholder in ("", "placeholder", "your-model-here", "TODO", "   "):
-        monkeypatch.setenv("GEMINI_ANIMATION_MODEL", placeholder)
+        roles = ModelRoles(provider="gemini", script="x", animation=placeholder,
+                           repair="x", fallback=None)
         with pytest.raises(ProviderUnavailableError) as exc_info:
-            roles = resolve_model_roles("auto")
             validate_animation_model(roles)
         assert "empty, placeholder, or unsupported" in str(exc_info.value)

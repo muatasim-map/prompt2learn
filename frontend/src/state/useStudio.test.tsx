@@ -75,6 +75,19 @@ describe("useStudio live transitions", () => {
     await waitFor(() => expect(result.current.state.phase).toBe("completed"), { timeout: 6000 });
     expect(result.current.state.videoUrl).toBe("/media/x.mp4");
   });
+
+  it("does not replay the script-stage log lines after approve", async () => {
+    const done: ProgressResponse = { status: "completed", progress: 100, video_url: "/media/x.mp4", message_seq: 3, messages: [] };
+    const api = fakeApi([review, done]);
+    const { result } = renderHook(() => useStudio(api));
+    await act(async () => { await result.current.generate(payload); });
+    await waitFor(() => expect(result.current.state.phase).toBe("review"));
+    await act(async () => { await result.current.approve([{ chapter: "c", objective: "o", text: "t", animation: "a", explanation: "e", duration: 2 }]); });
+    await waitFor(() => expect(result.current.state.phase).toBe("completed"), { timeout: 6000 });
+    const sinceValues = (api.progress as any).mock.calls.map((c: any[]) => c[1]);
+    expect(sinceValues[0]).toBe(0);
+    expect(sinceValues[sinceValues.length - 1]).toBe(2); // resumed after seq 2, not 0
+  });
 });
 
 

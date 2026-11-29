@@ -2,27 +2,43 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { nextDelay, startPoller } from "./api/poller";
 import type { ProgressResponse } from "./api/types";
-import { DEFAULT_MODEL, MODEL_OPTIONS } from "./config/options";
+import { DEFAULT_MODEL, HYBRID_MODEL_OPTIONS, MODEL_OPTIONS } from "./config/options";
 import { DEFAULT_VALUES, GenerateForm, toRequest } from "./features/generate/GenerateForm";
 import * as ops from "./features/review/scenes";
 import { sceneRecoveryIndices } from "./features/result/ResultPanel";
 import { describeError } from "./state/useStudio";
 
 describe("options", () => {
-  it("defaults to Gemini 3.5 Flash Lite, 2 minutes, and lists GemTerra", () => {
-    expect(DEFAULT_MODEL).toBe("gemini-3.5-flash-lite");
-    expect(MODEL_OPTIONS.map((o) => o.value)).toContain("gemterra");
+  it("defaults to Gemini 3.5 Flash Lite Medium and 2 minutes, with the requested models only", () => {
+    expect(DEFAULT_MODEL).toBe("flash-lite-medium");
+    expect(MODEL_OPTIONS.map((o) => o.value)).toEqual([
+      "flash-lite-medium", "flash-lite-high", "sol-low", "terra-low", "luna-low", "luna-medium", "hybrid",
+    ]);
+    expect(MODEL_OPTIONS[0].value).toBe(DEFAULT_MODEL); // first in the list, easy to find
     render(<GenerateForm values={DEFAULT_VALUES} onChange={() => {}} onSubmit={() => {}} busy={false} />);
-    expect((screen.getByLabelText("AI Model Strategy") as HTMLSelectElement).value).toBe("gemini-3.5-flash-lite");
+    expect((screen.getByLabelText("AI Model Strategy") as HTMLSelectElement).value).toBe("flash-lite-medium");
     expect((screen.getByLabelText("Target Duration") as HTMLSelectElement).value).toBe("120");
+    expect(screen.queryByLabelText(/Story model/)).toBeNull();
     expect(DEFAULT_VALUES.bypassCache && DEFAULT_VALUES.bypassSceneCache).toBe(true);
   });
 
   it("builds the generate payload the backend expects", () => {
     const req = toRequest({ ...DEFAULT_VALUES, topic: "  Why is the sky blue? ", rate: -10, duration: "120" });
     expect(req).toMatchObject({
-      topic: "Why is the sky blue?", llm_provider: "gemini-3.5-flash-lite", target_duration: 120, tts_rate: "-10%",
+      topic: "Why is the sky blue?", llm_provider: "flash-lite-medium", target_duration: 120, tts_rate: "-10%",
       bypass_cache: true, bypass_scene_cache: true, language: "en", tts_voice: "en-US-AndrewMultilingualNeural",
+    });
+    expect(req.story_model).toBeUndefined();
+  });
+
+  it("shows story and coder pickers only for hybrid and sends both", () => {
+    const hybrid = { ...DEFAULT_VALUES, model: "hybrid", storyModel: "flash-lite", coderModel: "sol" };
+    render(<GenerateForm values={hybrid} onChange={() => {}} onSubmit={() => {}} busy={false} />);
+    expect((screen.getByLabelText(/Story model/) as HTMLSelectElement).value).toBe("flash-lite");
+    expect((screen.getByLabelText(/Manim coding model/) as HTMLSelectElement).value).toBe("sol");
+    expect(HYBRID_MODEL_OPTIONS.map((o) => o.value)).toEqual(["flash-lite", "terra", "sol", "luna"]);
+    expect(toRequest({ ...hybrid, topic: "x" })).toMatchObject({
+      llm_provider: "hybrid", story_model: "flash-lite", coder_model: "sol",
     });
   });
 });
@@ -97,5 +113,33 @@ describe("errors and recovery", () => {
 
   it("offers recovery for flagged and failed scenes", () => {
     expect(sceneRecoveryIndices({ visual_flags: { "3": [] }, scene_failures: [{ scene: 1 }, { scene: 3 }] })).toEqual([1, 3]);
+  });
+});
+
+describe("recent lessons", () => {
+  it("formats cost and date, and lists jobs from the API", async () => {
+    const { RecentLessons, formatCost } = await import("./features/history/RecentLessons");
+    expect(formatCost(0.0816)).toBe("$0.082");
+    expect(formatCost(0.004)).toBe("$0.0040");
+    expect(formatCost(undefined)).toBe("");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ jobs: [{ job_id: "abc", topic: "Why do planes fly?", status: "completed", cost_usd: 0.08 }] }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<RecentLessons />);
+    const link = await screen.findByText("Why do planes fly?");
+    expect(link.getAttribute("href")).toBe("?job=abc");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/jobs?limit=8");
+    vi.unstubAllGlobals();
+  });
+
+  it("renders nothing when there is no history or the request fails", async () => {
+    const { RecentLessons } = await import("./features/history/RecentLessons");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
+    const { container } = render(<RecentLessons />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(container.querySelector("#recent-lessons")).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
