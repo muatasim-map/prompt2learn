@@ -80,3 +80,6 @@ One build step, typed API, testable state. The old vanilla page was removed; if 
 
 **The repo has one clean first commit.**
 The step-by-step history of the migration lives in the old repository (`prompt2tutorial-prelaunch`).
+
+**Model-written routing hints are coerced, not enforced.**
+Domain tags only choose prompt modules. A bad hint must not fail a whole job, so unknown tags map to the closest known tag, or are dropped. Structural completeness of the storyboard (one entry per scene) is still strict.

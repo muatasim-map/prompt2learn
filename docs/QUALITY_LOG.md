@@ -37,6 +37,14 @@ Topics: "Why do planes fly" and "Why is the Sun so important for life on Earth?"
 | Edge TTS hang stalled a whole job | 45 s timeout and voice fallback (`media/tts_generator.py`). |
 | Studio stopped polling after the first request | Arrow-wrapped timers in `frontend/src/api/poller.ts`, with tests. |
 
+## Storyboard and log fixes (job bfd27235)
+
+| Defect | Cause | Fix |
+|---|---|---|
+| Job failed at the storyboard: `unknown domain tag 'engineering_physics'` | The model invented a tag and the closed-taxonomy validator treated it as fatal | `coerce_domain_tag` in `core/schemas.py`: exact match, else a known tag sharing a word, else dropped (secondary) or `general` (primary). Over-long secondary lists are trimmed |
+| Recovery returned a 1-of-20-scene storyboard and the job failed | One repair only, and it hit the same bad tag | An incomplete storyboard gets a second repair (`planning/storyboard.py`) |
+| "Setting up LLM client / Script generated" repeated after approval | The resumed poll started at message 0 and replayed the backlog | `startPoller(..., startSeq)`; `useStudio` keeps the last shown seq |
+
 ## Open
 
 | Defect | Seen in | Idea | Effort |
